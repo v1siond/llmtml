@@ -20,7 +20,7 @@
 <define date>
   {date}
 <define accept>
-  create the empty file pass-<task> inside <path> and send the message. The hook lets it through once.
+  all validations pass, message is sent. Write the message into the file pass-<task> inside <path> and send it. The hook sends the message from that file.
 <define reject>
   the message is not sent. Go back to work on the findings.
 <define finish hook>
