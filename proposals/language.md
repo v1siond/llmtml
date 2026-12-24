@@ -173,5 +173,32 @@ These are the few rules that make every agent read a program the same way. Every
 6. A value kept between runs names its file, and the line that changes it says save.
 7. A loop says its list or its limit.
 8. A process says what it takes and what it returns.
+9. These first words of a tag belong to the language and mean the same in every program: define, load, if, else, for each, repeat, start, return, takes, set, run. A name of ours never starts with one of them.
+10. A variable can be used from its line down, in its own block and in the blocks under it. A process sees only what it takes, and an agent started by the program sees only what the start line gives it.
+11. A comparison inside a tag has a space on both sides, as in `<retries > limit>`. Angle brackets with no spaces are a tag or a name to fill in.
+12. When a line can't be done, for example a file to load isn't there, the runner stops at that line and tells whoever started the program which line it was and why. It never skips the line and never guesses.
+13. A line that starts with `#` is a note for the reader. The runner doesn't execute it.
 
 What stays free: the words inside an action, closing tags, capitals, the order of definitions, and the style a program borrows from any other language.
+
+## Checked against how programming languages are designed
+
+We held this proposal against the usual good practices for a new language. This is where it stands.
+
+What it already does:
+
+1. One way to write each thing. Each part of the proposal picks one shape, so two programs that do the same read the same.
+2. Every loop ends. A repeat carries its limit and the line for when the limit is reached.
+3. Programs are split into files with one meaning per name, through load and define.
+4. Functions have inputs and an output, so they can be reused and tested alone.
+5. It stays small. Eleven words belong to the language and everything else is plain language.
+
+What the check added, now rules 9 to 13: the list of words that belong to the language, where a variable can be used, how a comparison is told apart from a tag, what happens when a line fails, and notes.
+
+What is still missing, and each one is its own piece of work:
+
+1. Test programs. A language has small programs with a known result, run after every change to the language. We have none yet. Ours would be short llmtml files with the expected result written beside them, run by an agent.
+2. A version. Programs don't say which version of the language they were written for, so a change to a rule can break an old program without anybody noticing.
+3. The older programs. Our hook and process files were written before these rules and use more than one shape for a question. They keep working, and they should move to the one shape when we next touch them.
+4. Kinds of value. Text, number, yes or no, list and map are never declared. For a runner that reads language this is fine today, and it is the first thing to tighten if two agents ever read the same value differently.
+
