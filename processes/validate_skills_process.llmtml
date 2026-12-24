@@ -20,12 +20,16 @@
         <if the only skill that failed is language, which mean text is AI SLOP>
           <instruct agent to reload communication skill follow strictly>
           <delete <date>-<task>-retry if exist>
+          <if report was already sent>
+            <accept report and finish hook>
           <fix and replace agents report>
           <send agent report and finish hook>
         <if mandatory skills other than language failed, answer question: why?>
           <has good_reason?>
             <if yes>
               <delete <date>-<task>-retry if exist>
+              <if report was already sent>
+                <accept report and finish hook>
               <fix and replace agents report>
               <send agent report and finish hook>
             <if not>
