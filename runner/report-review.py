@@ -336,6 +336,11 @@ def main(data: dict) -> int:
     text, key = message_of(data)
     if not text.strip():
         return 0
+    if event == "SubagentStop" and not gate_record(data).is_file():
+        # every agent we brief gets a skill record at its first call; one without it was started by the tool itself,
+        # such as the writer of a summary, and its text is no report of ours to judge
+        log(event=event, task=task_of(data), verdict="accept", why="a helper nobody briefed", words=len(text.split()))
+        return 0
     pend, rounds = pending_file(data), 0
     if pend.is_file():
         try:

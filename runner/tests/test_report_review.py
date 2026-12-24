@@ -36,6 +36,7 @@ class ReportReview(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.m = load(Path(self.tmp.name))
         os.environ.pop("REPORT_REVIEWER", None)
+        self.m.gate_record(FINAL).write_text(json.dumps(dict(need=[], loaded=[])))  # a1 is an agent we briefed
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -66,6 +67,17 @@ class ReportReview(unittest.TestCase):
             self.assertEqual(run(self.m, SEND)[0], 0)
         finally:
             os.environ.pop("REPORT_REVIEWER")
+
+    def test_a_helper_nobody_briefed_is_let_through_at_its_end(self):
+        helper = dict(FINAL, agent_id="summary")  # no skill record: the tool started it by itself
+        self.m.is_report = self.never("a helper nobody briefed was reviewed")
+        self.assertEqual(run(self.m, helper)[0], 0)
+        self.assertFalse(self.m.retry_file(helper).is_file())
+        self.assertIn("nobody briefed", (self.m.STATE / "log.jsonl").read_text())
+
+    def test_an_agent_we_briefed_is_still_reviewed_at_its_end(self):
+        self.answers(**REJECT)
+        self.assertEqual(run(self.m, FINAL)[0], 2)
 
     def test_only_a_clear_no_skips_the_review(self):
         for answer, report in (("NO", False), ("no, it asks a question", False), ("YES", True), ("", True), ("I can't tell", True), ("Not sure", True), ("Nothing here", True)):
