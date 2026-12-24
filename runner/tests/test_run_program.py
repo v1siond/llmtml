@@ -66,11 +66,11 @@ class RunProgram(unittest.TestCase):
 
     def test_hook_program_loads_accept_reject_and_finish_hook(self):
         text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
-        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  - create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
 
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
-        self.assertEqual(lines[-1], "    <send your answer and findings to the agent that started you and finish hook>")
+        self.assertEqual(lines[-1], "  - send your answer and findings to the agent that started you and finish hook")
 
     def test_send_with_pass_goes_through_once(self):
         self.m.STATE.mkdir(parents=True, exist_ok=True)
