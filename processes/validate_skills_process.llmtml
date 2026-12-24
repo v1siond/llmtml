@@ -3,11 +3,16 @@
 <Process description>
   Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <load definitions from shared_folder_path/definitions.md>
-   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, example of process a reviewer picks
+   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, complex_review, test_review
    
 <process>
   retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
   <start reviewer agent>
+    <load mandatory_skills>
+    <use and enforce strict use of following skills>
+      human communication, in-your-words, review
+      <use autodevelopment if complex_review>
+      <use testing-standard if test_review>
     <is this retries > 3>
       <delete <date>-<task>-retry if exist>
       <report issues to manager and prompt him to deal with the problematic agent>

@@ -7,5 +7,7 @@
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
   For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.
-<define example of process a reviewer picks>
-  a reviewer loads mandatory_skills and picks the process that fits its order. If the order is to review PRs, it goes and reviews using the review skill and doesn't use autodevelopment. If the review needs some type of QA, it uses autodevelopment for that.
+<define complex_review>
+  a review process with many moving parts or that requires multiple layers of tests, for example running QA end to end, reviewing complex and/or large pieces of code.
+<define test_review>
+  true when review task contains test files, like rspec, jest files, etc.
