@@ -33,7 +33,11 @@ const cases = [
   ["  {path}", "{path}", "variable.other.value.llmtml"],
   ["<if \"is this a report message?\" is true>", "\"is this", "string.quoted.double.llmtml"],
   ["# shared/definitions.md", "shared", "markup.heading.llmtml"],
-  ["  - Agent answers reviewer questions", "-", "punctuation.definition.list.llmtml"],
+  ["  - Agent answers reviewer questions", "- ", "punctuation.definition.list.llmtml"],
+  ["    - reject and finish hook", "reject", "keyword.control.result.llmtml"],
+  ["    - delete <date>-<task>-retry if exist", "task", "variable.parameter.llmtml"],
+  ["  - run validate_skills_process", "run", "keyword.control.llmtml"],
+  ["  - start reviewer agent with a type from reviewer_types", "reviewer agent", "source.llmtml"],
   ["  a plain line of text", "plain", "source.llmtml"],
 ];
 
