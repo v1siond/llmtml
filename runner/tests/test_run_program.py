@@ -51,11 +51,11 @@ class RunProgram(unittest.TestCase):
         code, err = run(self.m, SEND)
         self.assertEqual(err.rstrip(), err.rstrip()[: err.rstrip().rfind("<")] + (self.m.PROGRAM / self.m.FILES[-1]).read_text().rstrip().splitlines()[-1].strip())
 
-    def test_block_prints_his_three_definitions(self):
+    def test_block_prints_accept_reject_and_finish_hook(self):
         code, err = run(self.m, SEND)
-        self.assertIn("<define accept>\n  everything is fine, message goes through.", err)
-        self.assertIn("<define reject>\n  reviewer found issues that must be resolved\n", err)
-        self.assertIn("<define finish hook>\n  process is done, finish program and execute action based of result (accepted/rejected).", err)
+        self.assertIn(f"<define accept>\n  create the empty file pass-<task> inside <path> and send the message. ", err)
+        self.assertIn("<define reject>\n  the message is not sent. Go back to work on the findings.\n", err)
+        self.assertIn("<define finish hook>\n  the reviewer sends its answer and findings to the agent that started it", err)
 
     def test_block_defines_reviewer_manager_and_director(self):
         code, err = run(self.m, SEND)
