@@ -69,6 +69,21 @@ class RunProgram(unittest.TestCase):
     def test_other_events_are_ignored(self):
         self.assertEqual(run(self.m, dict(END, hook_event_name="Stop"))[0], 0)
 
+    def test_empty_entry_in_sends_matches_no_tool(self):
+        os.environ["REPORT_REVIEW_SENDS"] = "SendMessage,"
+        try:
+            m = load(Path(self.tmp.name))
+        finally:
+            os.environ.pop("REPORT_REVIEW_SENDS")
+        self.assertEqual(run(m, dict(SEND, tool_name="Bash"))[0], 0)
+        self.assertEqual(run(m, SEND)[0], 2)
+
+    def test_missing_program_file_blocks_and_names_it(self):
+        self.m.PROGRAM = Path(self.tmp.name) / "gone"
+        code, err = run(self.m, SEND)
+        self.assertEqual(code, 2)
+        self.assertIn(str(self.m.PROGRAM / self.m.FILES[0]), err)
+
     def test_block_creates_the_state_folder(self):
         self.m.STATE = self.m.STATE / "new"
         run(self.m, SEND)

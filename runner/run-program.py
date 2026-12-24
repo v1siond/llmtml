@@ -15,7 +15,7 @@ from pathlib import Path
 PROGRAM = Path(os.environ.get("REPORT_REVIEW_PROGRAM") or Path(__file__).resolve().parents[1])
 STATE = Path(os.environ.get("REPORT_REVIEW_DIR") or PROGRAM / "run" / "state")
 FILES = ("shared/definitions.llmtml", "processes/validate_skills_process.llmtml", "hooks/evaluate_agent_report.llmtml")
-SENDS = tuple((os.environ.get("REPORT_REVIEW_SENDS") or "SendMessage,SubagentHandback,t3_thread_send,send_to_user").split(","))
+SENDS = tuple(t for t in (os.environ.get("REPORT_REVIEW_SENDS") or "SendMessage,SubagentHandback,t3_thread_send,send_to_user").split(",") if t)
 
 
 def task_of(data: dict) -> str:
@@ -37,6 +37,10 @@ def main(data: dict) -> int:
     if p.exists():
         p.unlink()
         return 0
+    missing = [str(PROGRAM / name) for name in FILES if not (PROGRAM / name).is_file()]
+    if missing:
+        print(f"Your message has not gone out: program file missing: {', '.join(missing)}", file=sys.stderr)
+        return 2
     program = "\n\n".join(f"# {name}\n{(PROGRAM / name).read_text()}" for name in FILES)
     print(f"""Your message has not gone out. Run this program first, line by line, from the top of the hook.
 
