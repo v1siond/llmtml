@@ -28,6 +28,6 @@
 <define reviewer>
   an agent whose type is one of reviewer_types
 <define manager>
-  the agent or person that gave you the task
+  the top and main agent that manages multilayer harness, usually running through manager/ceo skill or autodevelopment.
 <define director>
-  the agent that runs a ticket, it sizes the ticket and dispatches the agents that work on it
+  a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.

@@ -61,10 +61,12 @@ class RunProgram(unittest.TestCase):
         code, err = run(self.m, SEND)
         for name in ("reviewer", "manager", "director"):
             self.assertIn(f"<define {name}>\n", err)
+        self.assertIn("<define manager>\n  the top and main agent that manages multilayer harness", err)
+        self.assertIn("<define director>\n  a manager like agent that is specifically focused in art related tasks", err)
 
     def test_hook_program_loads_accept_reject_and_finish_hook(self):
         text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
-        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date, reviewer, manager, director\n", text)
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
 
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
