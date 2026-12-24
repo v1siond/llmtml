@@ -153,10 +153,3 @@ below is a example program written in llmtml that runs a hook that validates age
 <if not report message or reviewer>
   <accept and finish hook>
 ```
-
-
-These are the gaps I found, in the order the hook runs.
-
-2. Past three tries the hook finishes with no verdict, and that is a gap only when we hook before sending. The message is waiting, and the agent can't tell whether it goes through or is held back.
-3. The counter that never clears on an accept is a gap of the slow kind. Each run is right, and the wrong result only shows up later, when an agent whose earlier reports passed is sent to the manager.
-4. Slop that is fixed without a word to the agent is how you designed it, and I shouldn't have listed it. The hook does what it says there.
