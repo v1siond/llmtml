@@ -5,7 +5,8 @@ Runs on PreToolUse for the send tools and on SubagentStop, where the last messag
 
 The script holds no logic of the program. It blocks the message (exit 2) and prints the order and the .llmtml
 files, with {path}, {task} and {date} in shared/definitions.md filled in. The agent runs the
-program. The pass file that the definition of accept names lets the next send through once.
+program. When the pass file that the definition of accept names exists, the message inside it is sent in
+place of the one in the call, and the file is deleted.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ FILES = ("shared/definitions.md", "processes/validate_skills_process.llmtml", "h
 ORDER = ("Agent, messages are prohibited until skills protocol is revised. Execute the instructions of the following "
          "llmtml exactly to validate the reports and your work. If approved, continue with report, if rejected, go back "
          "to work on the findings.")
+FIELDS = ("message", "content", "text")
 SENDS = tuple(t for t in (os.environ.get("REPORT_REVIEW_SENDS") or "SendMessage,SubagentHandback,t3_thread_send,send_to_user").split(",") if t)
 
 
@@ -38,7 +40,13 @@ def main(data: dict) -> int:
     STATE.mkdir(parents=True, exist_ok=True)
     p = pass_file(data)
     if p.exists():
+        message = p.read_text().strip()
         p.unlink()
+        tool_input = data.get("tool_input") or {}
+        field = next((f for f in FIELDS if f in tool_input), None)
+        if event == "PreToolUse" and message and field:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                                     "updatedInput": dict(tool_input, **{field: message})}}))
         return 0
     missing = [str(PROGRAM / name) for name in FILES if not (PROGRAM / name).is_file()]
     if missing:

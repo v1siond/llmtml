@@ -19,8 +19,10 @@
   {task}
 <define date>
   {date}
+<define create report file>
+  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
 <define accept>
-  create the empty file pass-<task> inside <path> and send the message. The hook lets it through once.
+  all validations pass, message is sent. Create report file with the message and send it.
 <define reject>
   the message is not sent. Go back to work on the findings.
 <define finish hook>

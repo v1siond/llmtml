@@ -4,7 +4,7 @@
   Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
 
 <load definitions from shared_folder_path/definitions.md>
-  accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director
+  create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director
 <load process from shared_folder_path/processes>
   validate_skills_process
 

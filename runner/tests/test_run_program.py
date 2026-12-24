@@ -1,5 +1,5 @@
 """Tests for run-program.py."""
-import contextlib, importlib.util, io, os, tempfile, unittest
+import contextlib, importlib.util, io, json, os, tempfile, unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "run-program.py"
@@ -53,7 +53,7 @@ class RunProgram(unittest.TestCase):
 
     def test_block_prints_accept_reject_and_finish_hook(self):
         code, err = run(self.m, SEND)
-        self.assertIn(f"<define accept>\n  create the empty file pass-<task> inside <path> and send the message. ", err)
+        self.assertIn("<define create report file>\n  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.\n<define accept>\n  all validations pass, message is sent. Create report file with the message and send it.\n", err)
         self.assertIn("<define reject>\n  the message is not sent. Go back to work on the findings.\n", err)
         self.assertIn("<define finish hook>\n  the reviewer sends its answer and findings to the agent that started it", err)
 
@@ -66,7 +66,7 @@ class RunProgram(unittest.TestCase):
 
     def test_hook_program_loads_accept_reject_and_finish_hook(self):
         text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
-        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
 
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
@@ -78,6 +78,26 @@ class RunProgram(unittest.TestCase):
         self.assertEqual(run(self.m, SEND)[0], 0)
         self.assertFalse(self.m.pass_file(SEND).exists())
         self.assertEqual(run(self.m, SEND)[0], 2)
+
+    def test_send_with_pass_sends_the_message_from_the_file(self):
+        self.m.STATE.mkdir(parents=True, exist_ok=True)
+        self.m.pass_file(SEND).write_text("Scene 1 is rendered and checked.\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.m.main(SEND)
+        answer = json.loads(out.getvalue())["hookSpecificOutput"]
+        self.assertEqual(code, 0)
+        self.assertEqual(answer["updatedInput"], dict(to="manager", message="Scene 1 is rendered and checked."))
+        self.assertEqual(answer["permissionDecision"], "allow")
+        self.assertFalse(self.m.pass_file(SEND).exists())
+
+    def test_send_with_empty_pass_keeps_the_message_of_the_call(self):
+        self.m.STATE.mkdir(parents=True, exist_ok=True)
+        self.m.pass_file(SEND).write_text("")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.m.main(SEND)
+        self.assertEqual((code, out.getvalue()), (0, ""))
 
     def test_pass_of_another_agent_does_not_count(self):
         self.m.STATE.mkdir(parents=True, exist_ok=True)
