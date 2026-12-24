@@ -1,0 +1,79 @@
+{
+  "name": "LLMTML",
+  "scopeName": "source.llmtml",
+  "patterns": [
+    { "include": "#heading" },
+    { "include": "#assignment" },
+    { "include": "#tag" },
+    { "include": "#list" },
+    { "include": "#value" },
+    { "include": "#string" }
+  ],
+  "repository": {
+    "heading": {
+      "match": "^\\s*#+\\s.*$",
+      "name": "markup.heading.llmtml"
+    },
+    "assignment": {
+      "match": "^\\s*([A-Za-z_][A-Za-z0-9_ ]*?)\\s*(=)(?!=)",
+      "captures": {
+        "1": { "name": "variable.other.assignment.llmtml" },
+        "2": { "name": "keyword.operator.assignment.llmtml" }
+      }
+    },
+    "list": {
+      "match": "^\\s*(-)\\s",
+      "captures": { "1": { "name": "punctuation.definition.list.llmtml" } }
+    },
+    "value": {
+      "match": "\\{[A-Za-z_][A-Za-z0-9_ ]*\\}",
+      "name": "variable.other.value.llmtml"
+    },
+    "string": {
+      "match": "\"[^\"]*\"",
+      "name": "string.quoted.double.llmtml"
+    },
+    "tag": {
+      "begin": "<",
+      "end": ">",
+      "applyEndPatternLast": 1,
+      "beginCaptures": { "0": { "name": "punctuation.definition.tag.begin.llmtml" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.tag.end.llmtml" } },
+      "contentName": "entity.name.tag.llmtml",
+      "patterns": [
+        {
+          "match": "(?<=\\s)(>=|<=|>|<|==|\\+|-)(?=\\s)",
+          "name": "keyword.operator.llmtml"
+        },
+        {
+          "match": "(?i)(?<=<)\\s*(define|load|if|else if|else|for each|repeat|start|return|takes|set|run)\\b",
+          "name": "keyword.control.llmtml"
+        },
+        {
+          "match": "(?i)\\b(accept|reject|finish hook)\\b",
+          "name": "keyword.control.result.llmtml"
+        },
+        {
+          "match": "\\b\\d+\\b",
+          "name": "constant.numeric.llmtml"
+        },
+        { "include": "#inner" },
+        { "include": "#value" },
+        { "include": "#string" }
+      ]
+    },
+    "inner": {
+      "begin": "<",
+      "end": ">",
+      "applyEndPatternLast": 1,
+      "beginCaptures": { "0": { "name": "punctuation.definition.variable.begin.llmtml" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.variable.end.llmtml" } },
+      "contentName": "variable.parameter.llmtml",
+      "patterns": [
+        { "match": "(?<=\\s)(>=|<=|>|<|==)(?=\\s)", "name": "keyword.operator.llmtml" },
+        { "include": "#inner" },
+        { "include": "#value" }
+      ]
+    }
+  }
+}
