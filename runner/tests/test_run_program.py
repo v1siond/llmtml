@@ -57,9 +57,14 @@ class RunProgram(unittest.TestCase):
         self.assertIn("<define reject>\n  reviewer found issues that must be resolved\n", err)
         self.assertIn("<define finish hook>\n  process is done, finish program and execute action based of result (accepted/rejected).", err)
 
+    def test_block_defines_reviewer_manager_and_director(self):
+        code, err = run(self.m, SEND)
+        for name in ("reviewer", "manager", "director"):
+            self.assertIn(f"<define {name}>\n", err)
+
     def test_hook_program_loads_accept_reject_and_finish_hook(self):
         text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
-        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date\n", text)
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date, reviewer, manager, director\n", text)
 
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()

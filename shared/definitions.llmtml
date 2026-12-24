@@ -25,3 +25,9 @@
   reviewer found issues that must be resolved
 <define finish hook>
   process is done, finish program and execute action based of result (accepted/rejected).
+<define reviewer>
+  an agent whose type is one of reviewer_types
+<define manager>
+  the agent or person that gave you the task
+<define director>
+  the agent that runs a ticket, it sizes the ticket and dispatches the agents that work on it
