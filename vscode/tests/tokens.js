@@ -38,6 +38,12 @@ const cases = [
   ["    - delete <date>-<task>-retry if exist", "task", "variable.parameter.llmtml"],
   ["  - run validate_skills_process", "run", "keyword.control.llmtml"],
   ["  - start reviewer agent with a type from reviewer_types", "reviewer agent", "source.llmtml"],
+  ["  <create report file and finish hook if report was already sent, accept>", "if report", "keyword.control.conditional.llmtml"],
+  ["  <ask question: why? if mandatory_skills other than language failed>", "if mandatory", "keyword.control.conditional.llmtml"],
+  ["    - delete <date>-<task>-retry if exist", "if exist", "keyword.control.conditional.llmtml"],
+  ["  - else reject and finish hook", "else", "keyword.control.conditional.llmtml"],
+  ["  <if retries > 3>", "if", "keyword.control.conditional.llmtml"],
+  ["  <modified files>", "modified", "entity.name.tag.llmtml"],
   ["  a plain line of text", "plain", "source.llmtml"],
 ];
 
