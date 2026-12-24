@@ -38,7 +38,8 @@ SKILLS = HOME / "projects/claude/skills/global"
 MODEL = os.environ.get("REPORT_REVIEW_MODEL") or "claude-opus-5-6"
 IDLE = int(os.environ.get("REPORT_REVIEW_IDLE") or 240)
 MAX_RETRIES = 3
-MAX_ROUNDS = 2          # how often a fixed text is handed back to one agent before its message just goes out
+MAX_ROUNDS = 2          # how often a fixed text is handed back to one agent; after that a report is still reviewed
+MAX_NOTE_REFUSALS = 5   # how often an agent is told to send only the note for its manager, before it is reviewed afresh
 MAX_LOG = 1_000_000     # bytes of log.jsonl kept
 MAX_ISSUES = 200_000    # characters of issues.md kept
 LANGUAGE = ("communication", "in-your-own-words", "writing")
@@ -94,13 +95,20 @@ def digest(text: str) -> str:
     return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
 
 
+def text_fields(data: dict) -> dict:
+    """The fields of a send that carry text to the receiver. The summary of SendMessage is a label for the sender's
+    own record and is never transmitted, so it is no part of the message."""
+    arg = data.get("tool_input") or {}
+    keys = ("message",) if str(data.get("tool_name") or "").endswith("SendMessage") else TEXT_KEYS
+    return {k: arg[k] for k in keys if isinstance(arg.get(k), str) and arg[k].strip()}
+
+
 def message_of(data: dict) -> tuple[str, str]:
     """The text about to go out, and the key of the call that holds it. The key is '' at a final message and when
     the call carries text in more than one field, because then no single field can be replaced."""
     if data.get("hook_event_name") == "PreToolUse":
-        arg = data.get("tool_input") or {}
-        held = [k for k in TEXT_KEYS if isinstance(arg.get(k), str) and arg[k].strip()]
-        return "\n\n".join(arg[k] for k in held), (held[0] if len(held) == 1 else "")
+        held = text_fields(data)
+        return "\n\n".join(held.values()), (next(iter(held)) if len(held) == 1 else "")
     if data.get("last_assistant_message"):
         return str(data["last_assistant_message"]), ""
     return "", ""
@@ -232,6 +240,7 @@ def skill_texts(rec: dict) -> str:
 
 def verdict_of(answer: str) -> dict:
     """The verdict is the JSON object that ends the answer and holds "followed", however it is laid out."""
+    answer = answer.rstrip().rstrip("`").rstrip()  # a reviewer often closes its answer with a code fence
     at = len(answer)
     while True:
         at = answer.rfind("{", 0, at)
@@ -334,15 +343,23 @@ def main(data: dict) -> int:
         except Exception:
             saved = {}
         rounds = int(saved.get("rounds") or 0)
-        if saved.get("passes") == digest(text):
+        whole = [text] + (list(text_fields(data).values()) if event == "PreToolUse" else [])
+        if saved.get("passes") in [digest(t) for t in whole]:
             pend.unlink()
             log(event=event, task=task_of(data), verdict="accept", why="the fixed text handed back by the review")
             return 0
+        refused = int(saved.get("refused") or 0)
+        if saved.get("note") and refused >= MAX_NOTE_REFUSALS:
+            pend.unlink()  # the agent never sent the note: its messages are reviewed from the start again
+            log(event=event, task=task_of(data), verdict="review", why="the note for the manager was never sent")
+            saved = {}
         if saved.get("note"):  # the manager was told: nothing of this agent goes out but the note
+            pend.write_text(json.dumps(dict(saved, refused=refused + 1)))
             log(event=event, task=task_of(data), verdict="reject", why="only the note for the manager goes out")
             return refuse("Rejected: your reports were rejected more than three times. Send your manager exactly this "
                           "text and nothing else:\n\n" + saved["note"])
-        pend.write_text(json.dumps(dict(passes="", rounds=rounds)))  # the pass is used up, the count of rounds stays
+        if pend.is_file():
+            pend.write_text(json.dumps(dict(passes="", rounds=rounds)))  # the pass is used up, the count of rounds stays
     if not is_report(text):
         log(event=event, task=task_of(data), verdict="accept", why="not a report message", words=len(text.split()))
         return 0

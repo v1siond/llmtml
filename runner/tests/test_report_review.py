@@ -83,13 +83,15 @@ class ReportReview(unittest.TestCase):
         self.assertNotIn(tag, seen[1])
 
     def test_every_text_field_of_a_send_is_reviewed(self):
-        call = dict(SEND, tool_input=dict(to="manager", message="Short.", summary="A long summary of the work that was done."))
+        call = dict(SEND, tool_name="send_to_user", tool_input=dict(message="Short.", summary="A long summary of the work that was done."))
         text, key = self.m.message_of(call)
         self.assertIn("Short.", text)
         self.assertIn("A long summary", text)
         self.assertEqual(key, "")
         self.assertEqual(self.m.message_of(SEND), (REPORT, "message"))
-        self.assertEqual(self.m.message_of(dict(SEND, tool_input=dict(message=dict(a=1), prompt="Text."))), ("Text.", "prompt"))
+        labelled = dict(SEND, tool_input=dict(to="manager", message=REPORT, summary="a label for the sender's own record"))
+        self.assertEqual(self.m.message_of(labelled), (REPORT, "message"))
+        self.assertEqual(self.m.message_of(dict(SEND, tool_name="send_to_user", tool_input=dict(message=dict(a=1), prompt="Text."))), ("Text.", "prompt"))
 
     # the verdicts
 
@@ -134,7 +136,20 @@ class ReportReview(unittest.TestCase):
             code, _, err = run(self.m, other)
             self.assertEqual(code, 2, "a rejected report went out after the manager was told")
             self.assertIn(note, err)
-        self.assertEqual(run(self.m, dict(SEND, tool_input=dict(to="manager", message=note)))[0], 0)
+        two = dict(SEND, tool_name="send_to_user", tool_input=dict(message=note, summary="the note for the manager"))
+        self.assertEqual(run(self.m, two)[0], 0, "the note in one field of two did not pass")
+
+    def test_an_agent_that_never_sends_the_note_is_reviewed_afresh_and_not_locked_out(self):
+        self.m.retry_file(SEND).write_text("4")
+        self.m.is_report = lambda text: True
+        self.m.review = self.never("the reviewer ran past the limit")
+        run(self.m, SEND)
+        for _ in range(5):
+            self.assertEqual(run(self.m, SEND)[0], 2)
+        reviewed = []
+        self.m.review = lambda data, text, sent=False: reviewed.append(text) or dict(REJECT)
+        self.assertEqual(run(self.m, SEND)[0], 2)
+        self.assertEqual(reviewed, [REPORT], "the report went out unread or the agent stayed locked out")
 
     def test_before_a_send_the_fixed_text_takes_the_place_of_the_waiting_one(self):
         self.answers(followed=False, only_language=True, fixed_text="The first scene is rendered and its check passed.")
@@ -146,7 +161,7 @@ class ReportReview(unittest.TestCase):
         self.assertIn("communication", got["additionalContext"])
 
     def test_a_send_with_two_text_fields_gets_the_fixed_text_handed_back(self):
-        call = dict(SEND, tool_input=dict(to="manager", message="Short.", summary="A long summary."))
+        call = dict(SEND, tool_name="send_to_user", tool_input=dict(message="Short.", summary="A long summary."))
         self.answers(followed=False, only_language=True, fixed_text="Fixed.")
         code, out, err = run(self.m, call)
         self.assertEqual((code, out), (2, ""))
@@ -216,6 +231,7 @@ class ReportReview(unittest.TestCase):
         spread = quoted + '{\n  "failed_skills": ["animation"],\n  "followed": false,\n  "why": "x"\n}\n'
         self.assertEqual(self.m.verdict_of(spread)["followed"], False)
         self.assertEqual(self.m.verdict_of('{"followed": false} and then the report said {"followed": true} once more.'), {})
+        self.assertEqual(self.m.verdict_of(quoted + '```json\n{"followed": false, "why": "x"}\n```\n')["followed"], False)
 
     def test_the_reviewer_gets_the_report_as_data_inside_its_prompt(self):
         seen = []
