@@ -180,6 +180,15 @@ These are the few rules that make every agent read a program the same way. Every
 13. A line that starts with `#` is a note for the reader. The runner doesn't execute it.
 14. A tag is structure or a condition, and a line that starts with `-` under it is an action.
 15. A condition with one instruction, or a few small ones, can be written whole in one tag, as in `<if report was already sent, accept, create report file and finish hook>`. With more instructions, each one goes on its own `-` line under the condition.
+16. A value can be written in two ways, and both are accepted. In one line, with the instruction in a tag: `retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>`. Or as a named block with one `-` line per instruction, called by its name, which is the one to use when several files share the same logic:
+
+```
+<define load_retries>
+  - load <date>-<task>-retry file inside <path> if exist
+  - create file if it doesn't exist with 0
+
+retries = <load_retries>
+```
 
 What stays free: the words inside an action, closing tags, capitals, the order of definitions, and the style a program borrows from any other language.
 
