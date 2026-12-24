@@ -9,10 +9,12 @@ from __future__ import annotations
 import json, os, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reviewers import reviewer_types
+
 PROGRAM = Path(os.environ.get("REPORT_REVIEW_PROGRAM") or Path(__file__).resolve().parents[1])
 STATE = Path(os.environ.get("REPORT_REVIEW_DIR") or PROGRAM / "run" / "state")
-REVIEWERS = tuple(t for t in (os.environ.get("REPORT_REVIEW_REVIEWERS") or
-                              "goldfish-codebase,goldfish-comprehension,goldfish-concept,goldfish-critic,goldfish-readiness").split(",") if t)
+REVIEWERS = reviewer_types(PROGRAM)
 WRITES = ("Write", "Edit", "NotebookEdit")
 
 

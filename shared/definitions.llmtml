@@ -11,3 +11,5 @@
   a review process with many moving parts or that requires multiple layers of tests, for example running QA end to end, reviewing complex and/or large pieces of code.
 <define test_review>
   true when review task contains test files, like rspec, jest files, etc.
+<define reviewer_types>
+  goldfish-codebase, goldfish-comprehension, goldfish-concept, goldfish-critic, goldfish-readiness
