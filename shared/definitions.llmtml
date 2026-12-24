@@ -13,20 +13,14 @@
   true when review task contains test files, like rspec, jest files, etc.
 <define reviewer_types>
   goldfish-codebase, goldfish-comprehension, goldfish-concept, goldfish-critic, goldfish-readiness
-<define shared_folder_path>
-  {program}
 <define path>
   {path}
 <define task>
   {task}
 <define date>
   {date}
-<define reviewer>
-  an agent whose type is one of reviewer_types
-<define manager>
-  the agent or person that gave you the task
 <define accept>
-  create the empty file pass-<task> inside <path>, then send the same message again, unchanged. The hook lets it through once.
+  create the empty file pass-<task> inside <path>, then send the message again. The hook lets it through once.
 <define reject>
   the message is not sent. Go back to work on the findings.
 <define finish hook>

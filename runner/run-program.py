@@ -4,7 +4,7 @@
 Runs on PreToolUse for the send tools and on SubagentStop, where the last message is the report.
 
 The script holds no logic of the program. It blocks the message (exit 2) and prints the order and the .llmtml
-files, with {program}, {path}, {task} and {date} in shared/definitions.llmtml filled in. The agent runs the
+files, with {path}, {task} and {date} in shared/definitions.llmtml filled in. The agent runs the
 program. The pass file that the definition of accept names lets the next send through once.
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ def main(data: dict) -> int:
     if missing:
         print(f"Your message has not gone out: program file missing: {', '.join(missing)}", file=sys.stderr)
         return 2
-    values = {"{program}": str(PROGRAM), "{path}": str(STATE), "{task}": task_of(data), "{date}": time.strftime("%Y-%m-%d")}
+    values = {"{path}": str(STATE), "{task}": task_of(data), "{date}": time.strftime("%Y-%m-%d")}
     program = "\n\n".join(f"# {name}\n{(PROGRAM / name).read_text().rstrip()}" for name in FILES)
     for name, value in values.items():
         program = program.replace(name, value)

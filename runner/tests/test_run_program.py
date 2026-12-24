@@ -57,6 +57,10 @@ class RunProgram(unittest.TestCase):
         self.assertIn("sends its answer and findings to the agent that started it", body)
         self.assertIn("The agent reads that answer", body)
 
+    def test_hook_program_loads_accept_reject_and_finish_hook(self):
+        text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date\n", text)
+
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
         self.assertEqual(lines[-1], "    <send your answer and findings to the agent that started you and finish hook>")
