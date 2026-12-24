@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""PreToolUse hook that hands the agent hooks/evaluate_agent_report.llmtml to run before it sends a message.
+"""Hook that hands the agent hooks/evaluate_agent_report.llmtml to run before its message goes out.
 
-The script holds no logic of the program. It blocks the send (exit 2) and prints the .llmtml files with the
+Runs on PreToolUse for the send tools and on SubagentStop, where the last message is the report.
+
+The script holds no logic of the program. It blocks the message (exit 2) and prints the .llmtml files with the
 values they leave open. The agent runs the program. On accept the agent creates the pass file and sends again;
 the script deletes the pass file and lets that send through.
 """
@@ -25,16 +27,18 @@ def pass_file(data: dict) -> Path:
 
 
 def main(data: dict) -> int:
-    if os.environ.get("REPORT_REVIEWER"):
+    event = data.get("hook_event_name")
+    if event == "PreToolUse" and not str(data.get("tool_name") or "").endswith(SENDS):
         return 0
-    if not str(data.get("tool_name") or "").endswith(SENDS):
+    if event not in ("PreToolUse", "SubagentStop"):
         return 0
+    STATE.mkdir(parents=True, exist_ok=True)
     p = pass_file(data)
     if p.exists():
         p.unlink()
         return 0
     program = "\n\n".join(f"# {name}\n{(PROGRAM / name).read_text()}" for name in FILES)
-    print(f"""Your message was not sent. Run this program first, line by line, from the top of the hook.
+    print(f"""Your message has not gone out. Run this program first, line by line, from the top of the hook.
 
 {program}
 
@@ -43,7 +47,7 @@ Values the program leaves open:
   <task> = {task_of(data)}
   <date> = {time.strftime('%Y-%m-%d')}
 
-accept: create the empty file {p}, then send your message again (the fixed report, if the program fixed it).
+accept: create the empty file {p}, then give your message again, as a send or as your last message (the fixed report, if the program fixed it).
 reject: do not send the message. Do what the program tells you.""", file=sys.stderr)
     return 2
 

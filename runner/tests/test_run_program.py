@@ -5,6 +5,7 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[1] / "run-program.py"
 SEND = dict(hook_event_name="PreToolUse", tool_name="SendMessage", session_id="s1", agent_id="a1",
             tool_input=dict(to="manager", message="Scene 1 is rendered."))
+END = dict(hook_event_name="SubagentStop", session_id="s1", agent_id="a1", last_assistant_message="Scene 1 is rendered.")
 
 
 def load(state: Path):
@@ -26,7 +27,6 @@ class RunProgram(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.m = load(Path(self.tmp.name))
-        os.environ.pop("REPORT_REVIEWER", None)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -55,12 +55,24 @@ class RunProgram(unittest.TestCase):
         self.m.pass_file(dict(SEND, agent_id="a2")).write_text("")
         self.assertEqual(run(self.m, SEND)[0], 2)
 
-    def test_reviewer_session_is_ignored(self):
-        os.environ["REPORT_REVIEWER"] = "1"
-        try:
-            self.assertEqual(run(self.m, SEND)[0], 0)
-        finally:
-            os.environ.pop("REPORT_REVIEWER")
+    def test_subagent_stop_without_pass_is_blocked_with_the_program(self):
+        code, err = run(self.m, END)
+        self.assertEqual(code, 2)
+        self.assertIn((self.m.PROGRAM / self.m.FILES[-1]).read_text().strip(), err)
+
+    def test_subagent_stop_with_pass_goes_through(self):
+        self.m.STATE.mkdir(parents=True, exist_ok=True)
+        self.m.pass_file(END).write_text("")
+        self.assertEqual(run(self.m, END)[0], 0)
+        self.assertFalse(self.m.pass_file(END).exists())
+
+    def test_other_events_are_ignored(self):
+        self.assertEqual(run(self.m, dict(END, hook_event_name="Stop"))[0], 0)
+
+    def test_block_creates_the_state_folder(self):
+        self.m.STATE = self.m.STATE / "new"
+        run(self.m, SEND)
+        self.assertTrue(self.m.STATE.is_dir())
 
 
 if __name__ == "__main__":
