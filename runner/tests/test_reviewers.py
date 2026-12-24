@@ -21,7 +21,7 @@ class Reviewers(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         (Path(tmp.name) / "shared").mkdir()
-        (Path(tmp.name) / "shared" / "definitions.llmtml").write_text(definitions)
+        (Path(tmp.name) / "shared" / "definitions.md").write_text(definitions)
         return Path(tmp.name)
 
     def test_types_come_from_the_definitions_file(self):
