@@ -26,8 +26,8 @@
 <define manager>
   the agent or person that gave you the task
 <define accept>
-  create the empty file pass-<task> inside <path>, then send the message again. The hook lets it through once.
+  create the empty file pass-<task> inside <path>, then send the same message again, unchanged. The hook lets it through once.
 <define reject>
   the message is not sent. Go back to work on the findings.
 <define finish hook>
-  stop running the program at this line
+  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.

@@ -51,6 +51,12 @@ class RunProgram(unittest.TestCase):
         code, err = run(self.m, SEND)
         self.assertEqual(err.rstrip(), err.rstrip()[: err.rstrip().rfind("<")] + (self.m.PROGRAM / self.m.FILES[-1]).read_text().rstrip().splitlines()[-1].strip())
 
+    def test_finish_hook_makes_reviewer_and_agent_communicate(self):
+        code, err = run(self.m, SEND)
+        body = err.split("<define finish hook>\n")[1].split("\n")[0]
+        self.assertIn("sends its answer and findings to the agent that started it", body)
+        self.assertIn("The agent reads that answer", body)
+
     def test_process_ends_the_reviewer_block_with_the_answer_line(self):
         lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
         self.assertEqual(lines[-1], "    <send your answer and findings to the agent that started you and finish hook>")
