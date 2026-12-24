@@ -47,7 +47,7 @@ below is a example program written in llmtml that runs a hook that validates age
   
 <if "is this a report message?" is true and you're not a reviewer>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
-  <if report was already sent, accept, create report file and finish hook>
+  <create report file and finish hook if report was already sent, accept>
   - start reviewer agent with a type from reviewer_types
   <if retries > 3>
     - delete <date>-<task>-retry if exist
@@ -62,7 +62,7 @@ below is a example program written in llmtml that runs a hook that validates age
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
     - accept, create report file and finish hook
-  <if mandatory_skills other than language failed, ask question: why?>
+  <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       - delete <date>-<task>-retry if exist
       - fix and replace agents report
@@ -130,7 +130,7 @@ below is a example program written in llmtml that runs a hook that validates age
   - Agent answers reviewer questions, instructions and veredict.
 <process>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
-  <if report was already sent, accept, create report file and finish hook>
+  <create report file and finish hook if report was already sent, accept>
   - start reviewer agent with a type from reviewer_types
   <if retries > 3>
     - delete <date>-<task>-retry if exist
@@ -145,7 +145,7 @@ below is a example program written in llmtml that runs a hook that validates age
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
     - accept, create report file and finish hook
-  <if mandatory_skills other than language failed, ask question: why?>
+  <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       - delete <date>-<task>-retry if exist
       - fix and replace agents report
@@ -167,5 +167,5 @@ below is a example program written in llmtml that runs a hook that validates age
   - validate_skills_process
 <if "is this a report message?" is true and you're not a reviewer>
   - run validate_skills_process
-<if not report message or reviewer, accept, create report file and finish hook>
+<accept, create report file and finish hook if not report message or reviewer>
 ```
