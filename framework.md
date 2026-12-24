@@ -44,9 +44,6 @@ below is a example program written in llmtml that runs a hook that validates age
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
   For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.
-
-<validate skills process>
-</validate skills process>
   
 <if "is this a report message?" is true and you're not a reviewer>
   retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
