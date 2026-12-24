@@ -3,7 +3,7 @@
 <Process description>
   Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <load definitions from shared_folder_path/definitions.md>
-   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, reviewer_types
+   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, reviewer_types, reviewer, manager, path, task, date, accept, reject, finish hook
    
 <process>
   retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
@@ -36,3 +36,4 @@
               <reject>
               <instruct agent to load mandatory_skills and validate it's work against the skills process>
               <increase retries + 1 and finish hook>
+    <send your answer and findings to the agent that started you and finish hook>
