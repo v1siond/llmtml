@@ -7,5 +7,5 @@
 <process>
   - load mandatory_skills
   - use and enforce strict use of following skills: human communication, in-your-words, review
-  <if complex_review, use autodevelopment>
-  <if test_review, use testing-standard>
+  <use autodevelopment if complex_review>
+  <use testing-standard if test_review>
