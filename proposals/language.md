@@ -178,6 +178,8 @@ These are the few rules that make every agent read a program the same way. Every
 11. A comparison inside a tag has a space on both sides, as in `<retries > limit>`. Angle brackets with no spaces are a tag or a name to fill in.
 12. When a line can't be done, for example a file to load isn't there, the runner stops at that line and tells whoever started the program which line it was and why. It never skips the line and never guesses.
 13. A line that starts with `#` is a note for the reader. The runner doesn't execute it.
+14. A tag is structure or a condition, and a line that starts with `-` under it is an action.
+15. A condition with one instruction, or a few small ones, can be written whole in one tag, as in `<if report was already sent, accept, create report file and finish hook>`. With more instructions, each one goes on its own `-` line under the condition.
 
 What stays free: the words inside an action, closing tags, capitals, the order of definitions, and the style a program borrows from any other language.
 
