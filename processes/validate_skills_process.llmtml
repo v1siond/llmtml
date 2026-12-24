@@ -36,3 +36,4 @@
               <reject>
               <instruct agent to load mandatory_skills and validate it's work against the skills process>
               <increase retries + 1 and finish hook>
+    <send your answer and findings to the agent that started you and finish hook>

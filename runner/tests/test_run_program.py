@@ -38,10 +38,39 @@ class RunProgram(unittest.TestCase):
     def test_send_without_pass_is_blocked_with_the_program(self):
         code, err = run(self.m, SEND)
         self.assertEqual(code, 2)
-        for name in self.m.FILES:
+        self.assertTrue(err.startswith(self.m.ORDER + "\n_\n"))
+        for name in self.m.FILES[1:]:
             self.assertIn((self.m.PROGRAM / name).read_text().strip(), err)
-        self.assertIn(str(self.m.pass_file(SEND)), err)
-        self.assertIn("a1", err)
+        self.assertIn(f"<define path>\n  {self.m.STATE}\n", err)
+        self.assertIn("<define task>\n  a1\n", err)
+        self.assertNotIn("{path}", err)
+        self.assertNotIn("{task}", err)
+        self.assertNotIn("{date}", err)
+
+    def test_block_prints_nothing_after_the_program(self):
+        code, err = run(self.m, SEND)
+        self.assertEqual(err.rstrip(), err.rstrip()[: err.rstrip().rfind("<")] + (self.m.PROGRAM / self.m.FILES[-1]).read_text().rstrip().splitlines()[-1].strip())
+
+    def test_block_prints_accept_reject_and_finish_hook(self):
+        code, err = run(self.m, SEND)
+        self.assertIn(f"<define accept>\n  create the empty file pass-<task> inside <path> and send the message. ", err)
+        self.assertIn("<define reject>\n  the message is not sent. Go back to work on the findings.\n", err)
+        self.assertIn("<define finish hook>\n  the reviewer sends its answer and findings to the agent that started it", err)
+
+    def test_block_defines_reviewer_manager_and_director(self):
+        code, err = run(self.m, SEND)
+        for name in ("reviewer", "manager", "director"):
+            self.assertIn(f"<define {name}>\n", err)
+        self.assertIn("<define manager>\n  the top and main agent that manages multilayer harness", err)
+        self.assertIn("<define director>\n  a manager like agent that is specifically focused in art related tasks", err)
+
+    def test_hook_program_loads_accept_reject_and_finish_hook(self):
+        text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
+        self.assertIn("<load definitions from shared_folder_path/definitions.md>\n  accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director\n", text)
+
+    def test_process_ends_the_reviewer_block_with_the_answer_line(self):
+        lines = (self.m.PROGRAM / "processes/validate_skills_process.llmtml").read_text().rstrip().splitlines()
+        self.assertEqual(lines[-1], "    <send your answer and findings to the agent that started you and finish hook>")
 
     def test_send_with_pass_goes_through_once(self):
         self.m.STATE.mkdir(parents=True, exist_ok=True)

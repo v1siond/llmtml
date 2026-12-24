@@ -13,3 +13,21 @@
   true when review task contains test files, like rspec, jest files, etc.
 <define reviewer_types>
   goldfish-codebase, goldfish-comprehension, goldfish-concept, goldfish-critic, goldfish-readiness
+<define path>
+  {path}
+<define task>
+  {task}
+<define date>
+  {date}
+<define accept>
+  create the empty file pass-<task> inside <path> and send the message. The hook lets it through once.
+<define reject>
+  the message is not sent. Go back to work on the findings.
+<define finish hook>
+  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
+<define reviewer>
+  an agent whose type is one of reviewer_types
+<define manager>
+  the top and main agent that manages multilayer harness, usually running through manager/ceo skill or autodevelopment.
+<define director>
+  a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
