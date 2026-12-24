@@ -22,6 +22,10 @@ llmtml is a language for writing the instructions of an LLM as a program.
 - [Processes](language/processes.md)
 - [Proposed constructs](language/proposed.md)
 
+## Using the reference with your programs
+
+Programs live in their own repository, and that repository brings this reference in any way that suits it. Copying the files works, and so does a git submodule or a plain clone next to the programs. The language asks for nothing more than that the agent can read these pages.
+
 ## Other
 
 - [Description of the approach](framework.md)
