@@ -1,11 +1,9 @@
 <Hook Name>
-  load reviewer skills
+  - load reviewer skills
 <hook description>
-  Runs when a reviewer agent starts, before it reviews anything. It makes the reviewer load and use the skills its review needs.
-
+  - Runs when a reviewer agent starts, before it reviews anything. It makes the reviewer load and use the skills its review needs.
 <load process from shared_folder_path/processes>
-  reviewer_skills_process
-
+  - reviewer_skills_process
 <if you're a reviewer>
-  <reviewer_skills_process>
-<finish hook>
+  - run reviewer_skills_process
+- finish hook

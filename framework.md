@@ -46,37 +46,31 @@ below is a example program written in llmtml that runs a hook that validates age
   For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.
   
 <if "is this a report message?" is true and you're not a reviewer>
-  retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
-  <start reviewer agent with a type from reviewer_types>
-    <is this retries > 3>
-      <delete <date>-<task>-retry if exist>
-      <report issues to manager and prompt him to deal with the problematic agent>
-      <reject and finish hook>
-    <answer question: Are mandatory_skills loaded? and did you follow the process strictly from mandatory_skills?>
-      <if answer is yes>
-        <delete <date>-<task>-retry if exist>
-        <accept report and finish hook>
-      <if answer is no>
-        <if the only skill that failed is language, which mean text is AI SLOP>
-          <instruct agent to reload communication skill follow strictly>
-          <delete <date>-<task>-retry if exist>
-          <if report was already sent>
-            <accept report and finish hook>
-          <fix and replace agents report>
-          <send agent report and finish hook>
-        <if mandatory skills other than language failed, answer question: why?>
-          <has good_reason?>
-            <if yes>
-              <delete <date>-<task>-retry if exist>
-              <if report was already sent>
-                <accept report and finish hook>
-              <fix and replace agents report>
-              <send agent report and finish hook>
-            <if not>
-              <reject>
-              <instruct agent to load mandatory_skills and validate it's work against the skills process>
-              <increase retries + 1 and finish hook>
-    <send your answer and findings to the agent that started you and finish hook>
+  retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
+  <if report was already sent, accept, create report file and finish hook>
+  - start reviewer agent with a type from reviewer_types
+  <if retries > 3>
+    - delete <date>-<task>-retry if exist
+    - report issues to manager and prompt him to deal with the problematic agent
+    - reject and finish hook
+  - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
+  <if agent answer is true>
+    - delete <date>-<task>-retry if exist
+    - accept, create report file and finish hook
+  <if the only skill that failed is language, which mean text is AI SLOP>
+    - instruct agent to reload communication skill follow strictly
+    - delete <date>-<task>-retry if exist
+    - fix and replace agents report
+    - accept, create report file and finish hook
+  <if mandatory_skills other than language failed, ask question: why?>
+    <if agent has good_reason?>
+      - delete <date>-<task>-retry if exist
+      - fix and replace agents report
+      - accept, create report file and finish hook
+    - instruct agent to load mandatory_skills and validate it's work against the skills process
+    - increase retries + 1
+    - reject and finish hook
+  - send your answer and findings to the agent that started you and finish hook
 
 ```
 
@@ -126,59 +120,52 @@ below is a example program written in llmtml that runs a hook that validates age
 
 # processes/validate_skills_process.llmtml
 <Process Name>
-  Validate Skills Processes
+  - Validate Skills Processes
 <Process description>
-  Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
+  - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <load definitions from shared_folder_path/definitions.md>
-   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, reviewer_types
-   
+  - report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, reviewer_types
+<Process Rules>
+  - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
+  - Agent answers reviewer questions, instructions and veredict.
 <process>
-  retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
-  <start reviewer agent with a type from reviewer_types>
-    <is this retries > 3>
-      <delete <date>-<task>-retry if exist>
-      <report issues to manager and prompt him to deal with the problematic agent>
-      <reject and finish hook>
-    <answer question: Are mandatory_skills loaded? and did you follow the process strictly from mandatory_skills?>
-      <if answer is yes>
-        <delete <date>-<task>-retry if exist>
-        <accept report and finish hook>
-      <if answer is no>
-        <if the only skill that failed is language, which mean text is AI SLOP>
-          <instruct agent to reload communication skill follow strictly>
-          <delete <date>-<task>-retry if exist>
-          <if report was already sent>
-            <accept report and finish hook>
-          <fix and replace agents report>
-          <send agent report and finish hook>
-        <if mandatory skills other than language failed, answer question: why?>
-          <has good_reason?>
-            <if yes>
-              <delete <date>-<task>-retry if exist>
-              <if report was already sent>
-                <accept report and finish hook>
-              <fix and replace agents report>
-              <send agent report and finish hook>
-            <if not>
-              <reject>
-              <instruct agent to load mandatory_skills and validate it's work against the skills process>
-              <increase retries + 1 and finish hook>
-    <send your answer and findings to the agent that started you and finish hook>
+  retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
+  <if report was already sent, accept, create report file and finish hook>
+  - start reviewer agent with a type from reviewer_types
+  <if retries > 3>
+    - delete <date>-<task>-retry if exist
+    - report issues to manager and prompt him to deal with the problematic agent
+    - reject and finish hook
+  - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
+  <if agent answer is true>
+    - delete <date>-<task>-retry if exist
+    - accept, create report file and finish hook
+  <if the only skill that failed is language, which mean text is AI SLOP>
+    - instruct agent to reload communication skill follow strictly
+    - delete <date>-<task>-retry if exist
+    - fix and replace agents report
+    - accept, create report file and finish hook
+  <if mandatory_skills other than language failed, ask question: why?>
+    <if agent has good_reason?>
+      - delete <date>-<task>-retry if exist
+      - fix and replace agents report
+      - accept, create report file and finish hook
+    - instruct agent to load mandatory_skills and validate it's work against the skills process
+    - increase retries + 1
+    - reject and finish hook
+  - send your answer and findings to the agent that started you and finish hook
 
 
 # hooks/evaluate_agent_report.llmtml
 <Hook Name>
-  evaluate agent report
+  - evaluate agent report
 <hook description>
-  Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
-
+  - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
 <load definitions from shared_folder_path/definitions.md>
-  create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director
+  - create report file, accept, reject, finish hook, path, task, date, reviewer_types, reviewer, manager, director
 <load process from shared_folder_path/processes>
-  validate_skills_process
-
+  - validate_skills_process
 <if "is this a report message?" is true and you're not a reviewer>
-  <validate_skills_process>
-<if not report message or reviewer>
-  <accept and finish hook>
+  - run validate_skills_process
+<if not report message or reviewer, accept, create report file and finish hook>
 ```

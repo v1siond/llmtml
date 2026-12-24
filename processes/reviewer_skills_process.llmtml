@@ -1,13 +1,11 @@
 <Process Name>
-  Reviewer Skills Process
+  - Reviewer Skills Process
 <Process description>
-  Tells a reviewer which skills to load and use, based on how complex its review is.
+  - Tells a reviewer which skills to load and use, based on how complex its review is.
 <load definitions from shared_folder_path/definitions.md>
-   mandatory_skills, complex_review, test_review
-
+  - mandatory_skills, complex_review, test_review
 <process>
-  <load mandatory_skills>
-  <use and enforce strict use of following skills>
-    human communication, in-your-words, review
-    <use autodevelopment if complex_review>
-    <use testing-standard if test_review>
+  - load mandatory_skills
+  - use and enforce strict use of following skills: human communication, in-your-words, review
+  <if complex_review, use autodevelopment>
+  <if test_review, use testing-standard>
