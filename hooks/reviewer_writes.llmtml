@@ -1,0 +1,12 @@
+<Hook Name>
+  reviewer writes
+<hook description>
+  Runs before an agent writes or edits a file. A reviewer reports findings to the agents, it doesn't change anything, so the only files it writes are the hook state files inside <path>.
+
+<if you're not a reviewer>
+  <allow writing>
+<if you're a reviewer and the file is inside <path>>
+  <allow writing>
+<if you're a reviewer and the file is outside <path>>
+  <reject writing>
+  <report what you wanted to change as a finding in your report>
