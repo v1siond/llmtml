@@ -1,5 +1,5 @@
 // Tokenizes sample lines with VS Code's own grammar engine and checks the scopes.
-// Run: node vscode/tests/tokens.js <path to VS Code's node_modules>
+// Run: node vscode/tests/tokens.js <path to VS Code's node_modules> [folders of program files]
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const mods = process.argv[2] || "/usr/share/code/resources/app/node_modules";
 const tm = require(path.join(mods, "vscode-textmate")), oni = require(path.join(mods, "vscode-oniguruma"));
@@ -54,11 +54,13 @@ registry.loadGrammar("source.llmtml").then((grammar) => {
     const ok = scope === "source.llmtml" ? got === scope : got.split(" ").includes(scope);
     if (!ok) { failed++; console.log(`FAIL "${text}" in "${line}": ${got}`); }
   }
-  for (const file of ["hooks", "processes"].flatMap((d) => fs.readdirSync(path.join(__dirname, "..", "..", d)).map((f) => path.join(__dirname, "..", "..", d, f)))) {
+  // folders of program files to check are given as arguments, for a repository that holds programs
+  const files = process.argv.slice(3).flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith(".llmtml")).map((f) => path.join(d, f)));
+  for (const file of files) {
     let state = tm.INITIAL;
     for (const line of fs.readFileSync(file, "utf8").split("\n")) state = grammar.tokenizeLine(line, state).ruleStack;
     if (state.depth !== 1) { failed++; console.log(`FAIL ${file}: a tag is still open at the end of the file`); }
   }
-  console.log(failed ? `tokens: ${failed} failed` : `tokens: ${cases.length} cases ok, every program file ends with all tags closed`);
+  console.log(failed ? `tokens: ${failed} failed` : `tokens: ${cases.length} cases ok, ${files.length} program files end with all tags closed`);
   process.exit(failed ? 1 : 0);
 });

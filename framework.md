@@ -37,13 +37,22 @@ below is a example program written in llmtml that runs a hook that validates age
   Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
 <define report message>
   a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
-<define example of good reason to skip steps from process>
-  1 step is preliminar work, and that work is already done.All steps ahve been done and we're just dealing with QA edits
+<define good_reason_to_skip_process_steps>
+  Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  [
+    Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
+    Skip 1 if we're performing 2,
+    Skip 1 and 2 if agent finished development, following plan and the plan itself needs no updates, which mean we don't need any new development either until Review/QA is done,
+    Skip 1 and 2 if we're performing 3,
+    ...
+  ]
+
+
 <define AI SLOP>
   text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
-  For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.
+  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
   
 <if "is this a report message?" is true and you're not a reviewer>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
@@ -83,13 +92,20 @@ below is a example program written in llmtml that runs a hook that validates age
 
 <define report message>
   a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
-<define example of good reason to skip steps from process>
-  1 step is preliminar work, and that work is already done.All steps ahve been done and we're just dealing with QA edits
+<define good_reason_to_skip_process_steps>
+  Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  [
+    Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
+    Skip 1 if we're performing 2,
+    Skip 1 and 2 if agent finished development, following plan and the plan itself needs no updates, which mean we don't need any new development either until Review/QA is done,
+    Skip 1 and 2 if we're performing 3,
+    ...
+  ]
 <define AI SLOP>
   text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
-  For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.
+  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
 <define complex_review>
   a review process with many moving parts or that requires multiple layers of tests, for example running QA end to end, reviewing complex and/or large pieces of code.
 <define test_review>
@@ -113,9 +129,17 @@ below is a example program written in llmtml that runs a hook that validates age
 <define reviewer>
   an agent whose type is one of reviewer_types
 <define manager>
-  the top and main agent that manages multilayer harness, usually running through manager/ceo skill or autodevelopment.
+  the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
 <define director>
   a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
+<define break_process>
+  Do not execute any of the instruction below this point, report and exit.
+<define expert_skill>
+   A skill that is specifically trained to perform better in specific repositories, folders or context
+<define managed_company>
+   true when the current folder belongs to a company that an agent runs as its manager.
+<define development_project>
+   true when the current project keeps a development-state.yaml file.
 
 
 # processes/validate_skills_process.llmtml
@@ -124,7 +148,7 @@ below is a example program written in llmtml that runs a hook that validates age
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <load definitions from shared_folder_path/definitions.md>
-  - report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills, reviewer_types
+  - report message, good_reason_to_skip_process_steps as good_reason, AI SLOP, mandatory_skills, reviewer_types
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
