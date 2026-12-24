@@ -14,15 +14,15 @@
 <define reviewer_types>
   goldfish-codebase, goldfish-comprehension, goldfish-concept, goldfish-critic, goldfish-readiness
 <define path>
-  {path}
+  the folder run/state inside the folder that holds these files
 <define task>
-  {task}
+  the id of the agent whose report is validated
 <define date>
-  {date}
+  today's date
 <define accept>
-  create the empty file pass-<task> inside <path> and send the message. The hook lets it through once.
+  everythings is fine, message goes through
 <define reject>
-  the message is not sent. Go back to work on the findings.
+  reviewer found issues that must be resolved
 <define finish hook>
   the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
 <define reviewer>
