@@ -66,6 +66,10 @@
           "name": "keyword.operator.llmtml"
         },
         {
+          "match": "(?i)\\b(else if|if|else)\\b",
+          "name": "keyword.control.conditional.llmtml"
+        },
+        {
           "match": "(?i)(?<=<)\\s*(define|load|if|else if|else|for each|repeat|start|return|takes|set|run)\\b",
           "name": "keyword.control.llmtml"
         },
@@ -125,6 +129,10 @@
         }
       },
       "patterns": [
+        {
+          "match": "(?i)\\b(else if|if|else)\\b",
+          "name": "keyword.control.conditional.llmtml"
+        },
         {
           "match": "(?i)\\b(accept|reject|finish hook)\\b",
           "name": "keyword.control.result.llmtml"
