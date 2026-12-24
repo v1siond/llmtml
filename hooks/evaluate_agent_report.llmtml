@@ -8,4 +8,4 @@
   - validate_skills_process
 <if "is this a report message?" is true and you're not a reviewer>
   - run validate_skills_process
-<if not report message or reviewer, accept, create report file and finish hook>
+<accept, create report file and finish hook if not report message or reviewer>
