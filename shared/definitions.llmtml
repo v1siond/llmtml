@@ -1,0 +1,9 @@
+<define report message>
+  a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
+<define example of good reason to skip steps from process>
+  1 step is preliminar work, and that work is already done.All steps ahve been done and we're just dealing with QA edits
+<define AI SLOP>
+  text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
+<define mandatory_skills>
+  processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
+  For example, if an agent was assigned an animation task, it'll have skills like animation, drawing, in addition to human language, in-your-words and any other skill assigned by managers and the claude config.

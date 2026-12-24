@@ -1,0 +1,34 @@
+<Process Name>
+  Validate Skills Processes
+<Process description>
+  Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
+<load definitions from shared_folder_path/definitions.md>
+   report message, example of good reason to skip steps from process as good_reason, AI SLOP, mandatory_skills
+   
+<process>
+  retries = load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0
+  <start reviewer agent>
+    <is this retries > 3>
+      <delete <date>-<task>-retry if exist>
+      <report issues to manager and prompt him to deal with the problematic agent>
+      <reject and finish hook>
+    <answer question: Are mandatory_skills loaded? and did you follow the process strictly from mandatory_skills?>
+      <if answer is yes>
+        <delete <date>-<task>-retry if exist>
+        <accept report and finish hook>
+      <if answer is no>
+        <if the only skill that failed is language, which mean text is AI SLOP>
+          <instruct agent to reload communication skill follow strictly>
+          <delete <date>-<task>-retry if exist>
+          <fix and replace agents report>
+          <send agent report and finish hook>
+        <if mandatory skills other than language failed, answer question: why?>
+          <has good_reason?>
+            <if yes>
+              <delete <date>-<task>-retry if exist>
+              <fix and replace agents report>
+              <send agent report and finish hook>
+            <if not>
+              <reject>
+              <instruct agent to load mandatory_skills and validate it's work against the skills process>
+              <increase retries + 1 and finish hook>
