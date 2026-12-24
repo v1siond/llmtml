@@ -51,11 +51,11 @@ class RunProgram(unittest.TestCase):
         code, err = run(self.m, SEND)
         self.assertEqual(err.rstrip(), err.rstrip()[: err.rstrip().rfind("<")] + (self.m.PROGRAM / self.m.FILES[-1]).read_text().rstrip().splitlines()[-1].strip())
 
-    def test_finish_hook_makes_reviewer_and_agent_communicate(self):
+    def test_block_prints_his_three_definitions(self):
         code, err = run(self.m, SEND)
-        body = err.split("<define finish hook>\n")[1].split("\n")[0]
-        self.assertIn("sends its answer and findings to the agent that started it", body)
-        self.assertIn("The agent reads that answer", body)
+        self.assertIn("<define accept>\n  everything is fine, message goes through.", err)
+        self.assertIn("<define reject>\n  reviewer found issues that must be resolved\n", err)
+        self.assertIn("<define finish hook>\n  process is done, finish program and execute action based of result (accepted/rejected).", err)
 
     def test_hook_program_loads_accept_reject_and_finish_hook(self):
         text = (self.m.PROGRAM / "hooks/evaluate_agent_report.llmtml").read_text()
