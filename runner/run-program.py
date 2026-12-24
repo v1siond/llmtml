@@ -4,7 +4,7 @@
 Runs on PreToolUse for the send tools and on SubagentStop, where the last message is the report.
 
 The script holds no logic of the program. It blocks the message (exit 2) and prints the order and the .llmtml
-files, with {path}, {task} and {date} in shared/definitions.llmtml filled in. The agent runs the
+files, with {path}, {task} and {date} in shared/definitions.md filled in. The agent runs the
 program. The pass file that the definition of accept names lets the next send through once.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 PROGRAM = Path(os.environ.get("REPORT_REVIEW_PROGRAM") or Path(__file__).resolve().parents[1])
 STATE = Path(os.environ.get("REPORT_REVIEW_DIR") or PROGRAM / "run" / "state")
-FILES = ("shared/definitions.llmtml", "processes/validate_skills_process.llmtml", "hooks/evaluate_agent_report.llmtml")
+FILES = ("shared/definitions.md", "processes/validate_skills_process.llmtml", "hooks/evaluate_agent_report.llmtml")
 ORDER = ("Agent, messages are prohibited until skills protocol is revised. Execute the instructions of the following "
          "llmtml exactly to validate the reports and your work. If approved, continue with report, if rejected, go back "
          "to work on the findings.")

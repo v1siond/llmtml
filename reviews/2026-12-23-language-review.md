@@ -57,7 +57,7 @@ I also found thirteen gaps in our examples.
 6. Line 120 says "language", line 96 says "human language" and line 121 says "communication skill", and no line says that these are one skill.
 7. Line 125 asks "why?" and names no place to read the reason from.
 8. Line 104 promises a check of assigned skills and line 115 asks only about mandatory ones, so we accept an agent that skipped an assigned skill.
-9. Lines 105 and 143 name paths that don't exist. Our files are `shared/definitions.llmtml` and a `processes` folder beside `shared`, so an agent that follows the load line stops there.
+9. Lines 105 and 143 name paths that don't exist. Our files are `shared/definitions.md` and a `processes` folder beside `shared`, so an agent that follows the load line stops there.
 10. Line 124 ends with "send agent report", which is neither accept nor reject, and line 132 rejects and then runs two more lines.
 11. In our first example a message that is no report reaches line 77 with no ending. Line 148 fixes that in the second example.
 12. Lines 48 and 49 are an empty closed tag that reads as a call or as an empty definition.

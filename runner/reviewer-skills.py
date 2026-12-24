@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reviewers import reviewer_types
 
 PROGRAM = Path(os.environ.get("REPORT_REVIEW_PROGRAM") or Path(__file__).resolve().parents[1])
-FILES = ("shared/definitions.llmtml", "processes/reviewer_skills_process.llmtml", "hooks/load_reviewer_skills.llmtml")
+FILES = ("shared/definitions.md", "processes/reviewer_skills_process.llmtml", "hooks/load_reviewer_skills.llmtml")
 REVIEWERS = reviewer_types(PROGRAM)
 
 
