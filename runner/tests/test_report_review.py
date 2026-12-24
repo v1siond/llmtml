@@ -37,7 +37,7 @@ class ReportReview(unittest.TestCase):
 
     def answers(self, report=True, **verdict):
         self.m.is_report = lambda text: report
-        self.m.review = lambda data, text: dict(verdict)
+        self.m.review = lambda data, text, sent=False: dict(verdict)
 
     def test_a_message_that_is_no_report_goes_out(self):
         self.answers(report=False)
@@ -74,7 +74,7 @@ class ReportReview(unittest.TestCase):
     def test_past_three_retries_the_manager_is_told_and_the_note_passes(self):
         self.m.STATE.mkdir(exist_ok=True)
         self.m.retry_file(SEND).write_text("4")
-        self.m.review = lambda data, text: self.fail("the reviewer ran past the limit")
+        self.m.review = lambda data, text, sent=False: self.fail("the reviewer ran past the limit")
         self.m.is_report = lambda text: True
         code, _, err = run(self.m, SEND)
         self.assertEqual(code, 2)
@@ -102,6 +102,18 @@ class ReportReview(unittest.TestCase):
         self.m.is_report = lambda text: self.fail("the fixed text was reviewed again")
         self.assertEqual(run(self.m, dict(FINAL, last_assistant_message=fixed))[0], 0)
 
+    def test_a_reply_already_on_the_screen_is_never_sent_a_second_time(self):
+        self.m.GATE = Path(self.tmp.name) / "gate"
+        self.m.GATE.mkdir()
+        shown = dict(hook_event_name="Stop", session_id="s1", last_assistant_message="The first scene is done.")
+        self.m.gate_record(shown).write_text(json.dumps(dict(need=["communication"], loaded=["communication"], done=True)))
+        self.m.is_report = lambda text: True
+        self.m.review = lambda data, text, sent=False: dict(followed=False, only_language=True, fixed=True, fixed_text="Fixed.", sent=sent)
+        code, out, err = run(self.m, shown)
+        self.assertEqual((code, out, err), (0, "", ""))
+        rec = json.loads(self.m.gate_record(shown).read_text())
+        self.assertEqual((rec["done"], rec["loaded"], rec["why"]), (False, [], "language"))
+
     def test_a_good_reason_sends_the_fixed_report(self):
         self.answers(followed=False, only_language=False, good_reason=True, fixed=True, fixed_text="Fixed.")
         code, out, _ = run(self.m, SEND)
@@ -110,7 +122,7 @@ class ReportReview(unittest.TestCase):
 
     def test_a_reviewer_with_no_answer_lets_the_message_through(self):
         self.m.is_report = lambda text: True
-        self.m.review = lambda data, text: {}
+        self.m.review = lambda data, text, sent=False: {}
         self.assertEqual(run(self.m, SEND)[0], 0)
 
     def test_an_idle_reviewer_is_stopped_and_gives_no_answer(self):
