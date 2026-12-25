@@ -48,7 +48,7 @@ below is a example program written in llmtml that runs a hook that validates age
   ]
 
 
-<define AI_SLOP>
+<define ai_slop>
   text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
@@ -66,7 +66,7 @@ below is a example program written in llmtml that runs a hook that validates age
   <if agent answer is true>
     - delete <date>-<task>-retry if exist
     - accept, create_report_file and finish_hook
-  <if the only skill that failed is language, which mean text is AI_SLOP>
+  <if the only skill that failed is language, which mean text is ai_slop>
     - instruct agent to reload communication skill follow strictly
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
@@ -101,7 +101,7 @@ below is a example program written in llmtml that runs a hook that validates age
     Skip 1 and 2 if we're performing 3,
     ...
   ]
-<define AI_SLOP>
+<define ai_slop>
   text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
@@ -148,7 +148,7 @@ below is a example program written in llmtml that runs a hook that validates age
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <load definitions from shared_folder_path/definitions.md>
-  - report_message, good_reason_to_skip_process_steps as good_reason, AI_SLOP, mandatory_skills, reviewer_types
+  - report_message, good_reason_to_skip_process_steps as good_reason, ai_slop, mandatory_skills, reviewer_types
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
@@ -164,7 +164,7 @@ below is a example program written in llmtml that runs a hook that validates age
   <if agent answer is true>
     - delete <date>-<task>-retry if exist
     - accept, create_report_file and finish_hook
-  <if the only skill that failed is language, which mean text is AI_SLOP>
+  <if the only skill that failed is language, which mean text is ai_slop>
     - instruct agent to reload communication skill follow strictly
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
