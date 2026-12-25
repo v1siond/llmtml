@@ -12,7 +12,7 @@ name = defined_name         (3)
 
 1) The variable holds value.
 2) The variable holds the result of instruction.
-3) The variable holds the result of the actions of a [definition](definitions.md).
+3) The variable holds the result of the actions of a [named action](actions.md).
 
 ### Explanation
 

@@ -15,7 +15,7 @@ name = [item,item,item]               (1)
 ```
 
 1) Declares a [variable](variables.md) that holds a list.
-2) Declares a [definition](definitions.md) whose meaning is a list.
+2) Declares a [concept](concepts.md) whose meaning is a list.
 3) Appends item to the list.
 4) Appends item to the list only when condition is true.
 

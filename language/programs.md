@@ -35,7 +35,7 @@ When a statement cannot be executed, the program stops at that statement, and th
   - check order
 <hook description>
   - Runs before an order is sent to the kitchen
-<load definitions from shared/definitions.md>
+<load actions from shared/actions.md>
   - accept, reject
 <if the order has no items>
   - reject

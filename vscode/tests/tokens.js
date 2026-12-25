@@ -32,7 +32,7 @@ const cases = [
   ["  retries = <load <date>-<task>-retry file inside <path>>", "load", "keyword.control.llmtml"],
   ["  {path}", "{path}", "variable.other.value.llmtml"],
   ["<if \"is this a report_message?\" is true>", "\"is this", "string.quoted.double.llmtml"],
-  ["# shared/definitions.md", "shared", "markup.heading.llmtml"],
+  ["# shared/concepts.md", "shared", "markup.heading.llmtml"],
   ["  - Agent answers reviewer questions", "- ", "punctuation.definition.list.llmtml"],
   ["    - reject and finish_hook", "reject", "keyword.control.result.llmtml"],
   ["    - delete <date>-<task>-retry if exist", "task", "variable.parameter.llmtml"],

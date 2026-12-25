@@ -5,7 +5,7 @@ A rule is a named set of instructions that an agent follows in every context, an
 ### Syntax
 
 ```
-load-statements              the load of the rule definition, and of any other name the rule uses
+load-statements              the load of the rule concept, and of any other name the rule uses
 <Rule Name>                  the name that agents and programs use for the rule
   name
 <Rule Description>           what the rule ensures
@@ -20,7 +20,7 @@ load-statements              the load of the rule definition, and of any other n
 
 A rule is read, and it is never executed as a sequence. Every instruction under `<rule>` holds at the same time, from the moment the agent reads the rule until its work ends.
 
-The meaning of `rule` is a global definition, kept in [definitions.md](../definitions.md) with the other names that mean the same in every system. A rule file introduces it with a [load](load.md) statement.
+The meaning of `rule` is a global concept, kept in [concepts.md](../concepts.md) with the other names that mean the same in every system. A rule file introduces it with a [load](load.md) statement.
 
 An instruction of a rule has no exception other than the ones the rule lists under `<exception>`. A program, a process or another rule can't add one.
 
@@ -33,7 +33,7 @@ A system builds its skills out of rules and [processes](processes.md): a rule sa
 ### Example
 
 ```
-<load definitions from llmtml/definitions.md>
+<load concepts from llmtml/concepts.md>
   - rule
 <Rule Name>
   Clean Hands
@@ -47,5 +47,5 @@ A system builds its skills out of rules and [processes](processes.md): a rule sa
 
 ### See also
 
-- [Definitions](definitions.md)
+- [Concepts](concepts.md)
 - [Processes](processes.md)
