@@ -23,3 +23,19 @@
    A skill that is specifically trained to perform better in specific repositories, folders or context
 <define complex_task>
    a task that takes more than one agent or more than one kind of work to finish, for example a feature built end to end, a bug that spans many files or a whole system.
+<define ai_slop>
+  text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
+<define path>
+  {path}
+<define task>
+  {task}
+<define date>
+  {date}
+<define create_report_file>
+  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
+<define accept>
+  all validations pass, message is sent. create_report_file with the message and send it.
+<define reject>
+  the message is not sent. Go back to work on the findings.
+<define finish_hook>
+  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
