@@ -16,7 +16,7 @@ name            (1)
 
 ### Explanation
 
-The first character of a name must be a letter. Names are case-insensitive, and a space is equivalent to an underscore: `Process Rules` and `process_rules` are the same name.
+The first character of a name must be a letter. Names are case-insensitive, and a space is equivalent to an underscore: `Process Rules` and `process_rules` are the same name. The name of a definition is written with underscores, such as `report_message`, so that it reads as one name inside a sentence.
 
 A name that also exists outside the program, such as the name of a skill, must be written exactly as it is written there.
 

@@ -1,6 +1,6 @@
 <define rule>
   A non negotiable instruction that must be followed in any context. Only the rule defines it's limitations
-<define report message>
+<define report_message>
   a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
   Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
