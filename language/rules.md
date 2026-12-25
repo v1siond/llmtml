@@ -20,7 +20,7 @@ load-statements              the load of the rule definition, and of any other n
 
 A rule is read, and it is never executed as a sequence. Every instruction under `<rule>` holds at the same time, from the moment the agent reads the rule until its work ends.
 
-The meaning of `rule` is a global definition, kept in [definitions.md](../definitions.md). A rule file introduces it with a [load](load.md) statement.
+The meaning of `rule` is a global definition, kept in [definitions.md](../definitions.md) with the other names that mean the same in every system. A rule file introduces it with a [load](load.md) statement.
 
 An instruction of a rule has no exception other than the ones the rule lists under `<exception>`. A program, a process or another rule can't add one.
 
