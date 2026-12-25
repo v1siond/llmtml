@@ -44,6 +44,8 @@ const cases = [
   ["  - else reject and finish hook", "else", "keyword.control.conditional.llmtml"],
   ["  <if retries > 3>", "if", "keyword.control.conditional.llmtml"],
   ["  <modified files>", "modified", "entity.name.tag.llmtml"],
+  ["<Rule Name>", "Rule", "entity.name.tag.llmtml"],
+  ["<exception>", "exception", "entity.name.tag.llmtml"],
   ["  a plain line of text", "plain", "source.llmtml"],
 ];
 

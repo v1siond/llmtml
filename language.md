@@ -9,6 +9,7 @@ This is a reference of the llmtml language constructs.
 | **[Declarations](language/declarations.md)** | [Definitions](language/definitions.md), [Variables](language/variables.md), [load](language/load.md) |
 | **[Statements](language/statements.md)** | [Tags](language/tags.md), [Actions](language/actions.md), [if](language/if.md) |
 | **[Processes](language/processes.md)** | Process file, run |
+| **[Rules](language/rules.md)** | Rule file, exception |
 | **[Proposed constructs](language/proposed.md)** | Map, for each, repeat, process inputs and result |
 
 ### See also

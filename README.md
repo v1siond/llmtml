@@ -20,6 +20,8 @@ llmtml is a language for writing the instructions of an LLM as a program.
   - [Actions](language/actions.md)
   - [if](language/if.md)
 - [Processes](language/processes.md)
+- [Rules](language/rules.md)
+- [Global definitions](definitions.md)
 - [Proposed constructs](language/proposed.md)
 
 ## Using the reference with your programs

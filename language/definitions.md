@@ -20,7 +20,7 @@ A definition is a declaration that gives a name a meaning.
 
 A definition executes nothing by itself. It takes effect only where a program uses its name.
 
-Definitions that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md).
+Definitions that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The definitions that every system shares are kept in the [global definitions](../definitions.md) of this reference.
 
 ### Keywords
 
