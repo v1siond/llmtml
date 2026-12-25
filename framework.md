@@ -88,7 +88,7 @@ below is a example program written in llmtml that runs a hook that validates age
 ## Example:
 
 ```
-# shared/definitions.md
+# shared/concepts.md
 
 <define report_message>
   a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
@@ -118,22 +118,12 @@ below is a example program written in llmtml that runs a hook that validates age
   {task}
 <define date>
   {date}
-<define create_report_file>
-  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
-<define accept>
-  all validations pass, message is sent. create_report_file with the message and send it.
-<define reject>
-  the message is not sent. Go back to work on the findings.
-<define finish_hook>
-  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
 <define reviewer>
   an agent whose type is one of reviewer_types
 <define manager>
   the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
 <define director>
   a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
-<define break_process>
-  Do not execute any of the instruction below this point, report and exit.
 <define expert_skill>
    A skill that is specifically trained to perform better in specific repositories, folders or context
 <define managed_company>
@@ -142,12 +132,26 @@ below is a example program written in llmtml that runs a hook that validates age
    true when the current project keeps a development-state.yaml file.
 
 
+# shared/actions.md
+
+<define create_report_file>
+  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
+<define accept>
+  all validations pass, message is sent. create_report_file with the message and send it.
+<define reject>
+  the message is not sent. Go back to work on the findings.
+<define finish_hook>
+  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
+<define break_process>
+  Do not execute any of the instruction below this point, report and exit.
+
+
 # processes/validate_skills_process.llmtml
 <Process Name>
   - Validate Skills Processes
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
-<load definitions from shared_folder_path/definitions.md>
+<load concepts from shared_folder_path/concepts.md>
   - report_message, good_reason_to_skip_process_steps as good_reason, ai_slop, mandatory_skills, reviewer_types
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
@@ -185,8 +189,10 @@ below is a example program written in llmtml that runs a hook that validates age
   - evaluate agent report
 <hook description>
   - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
-<load definitions from shared_folder_path/definitions.md>
-  - create_report_file, accept, reject, finish_hook, path, task, date, reviewer_types, reviewer, manager, director
+<load concepts from shared_folder_path/concepts.md>
+  - path, task, date, reviewer_types, reviewer, manager, director
+<load actions from shared_folder_path/actions.md>
+  - create_report_file, accept, reject, finish_hook
 <load process from shared_folder_path/processes>
   - validate_skills_process
 <if "is this a report_message?" is true and you're not a reviewer>

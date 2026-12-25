@@ -12,7 +12,7 @@ llmtml is a language for writing the instructions of an LLM as a program.
 - [Values](language/values.md)
   - [Lists](language/lists.md)
 - [Declarations](language/declarations.md)
-  - [Definitions](language/definitions.md)
+  - [Concepts](language/concepts.md)
   - [Variables](language/variables.md)
   - [load](language/load.md)
 - [Statements](language/statements.md)
@@ -21,7 +21,8 @@ llmtml is a language for writing the instructions of an LLM as a program.
   - [if](language/if.md)
 - [Processes](language/processes.md)
 - [Rules](language/rules.md)
-- [Global definitions](definitions.md), the names that mean the same in every system. A system keeps the names of its own in a definitions file of its own.
+- [Global concepts](concepts.md), the names that mean the same in every system.
+- [Global actions](actions.md), the named actions that every system shares. A system keeps the names of its own in a concepts file and an actions file of its own.
 - [Proposed constructs](language/proposed.md)
 
 ## Using the reference with your programs

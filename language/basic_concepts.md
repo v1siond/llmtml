@@ -6,7 +6,7 @@ An llmtml [program](programs.md) is a text file that contains [statements](state
 
 Certain words in a program have a special meaning, and these are known as [keywords](keywords.md). Other words can be used as [names](names.md).
 
-Declarations introduce names and give them a meaning or a [value](values.md). A [definition](definitions.md) gives a name a meaning, and a [variable](variables.md) holds a value while the program executes.
+Declarations introduce names and give them a meaning or a [value](values.md). A [concept](concepts.md) gives a name a meaning, a [named action](actions.md) gives a name to something the agent does, and a [variable](variables.md) holds a value while the program executes.
 
 The lines indented under a [tag](tags.md) form the block of that tag. A block ends at the first line that has the indentation of its tag, or less.
 
