@@ -31,3 +31,8 @@
   {date}
 <define text_model>
   - a model that writes text. The agent runs the command of the loaded model with the text on standard input and uses the text that the command prints.
+<define strict_use>
+  - every step of the skill is carried out, in the skill's order, as written
+  - each step leaves behind the file or the result the skill names for it
+  - a step that can't be carried out as written stops the work, and the agent reports the step and the reason to whoever gave the task
+  - the file or the result of a step is what shows it was done, the agent's word alone shows nothing

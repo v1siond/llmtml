@@ -9,6 +9,7 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 ### Added
 
 - [Reading a program](reading.md), the page that an agent receives before a program.
+- The concept `strict_use`, which says what following a skill strictly means: every step in its order, each step leaving its file or result, and a stop with a report when a step can't be done.
 
 ### Changed
 
