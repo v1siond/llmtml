@@ -49,7 +49,7 @@ below is a example program written in llmtml that runs a hook that validates age
 
 
 <define ai_slop>
-  text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
+  text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
   For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
@@ -57,7 +57,7 @@ below is a example program written in llmtml that runs a hook that validates age
 <if "is this a report_message?" is true and you're not a reviewer>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent with a type from reviewer_types
+  - start reviewer agent
   <if retries > 3>
     - delete <date>-<task>-retry if exist
     - report issues to manager and prompt him to deal with the problematic agent
@@ -88,8 +88,9 @@ below is a example program written in llmtml that runs a hook that validates age
 ## Example:
 
 ```
-# shared/concepts.md
-
+# llmtml/concepts.md
+<define rule>
+  A non negotiable instruction that must be followed in any context. Only the rule defines it's limitations
 <define report_message>
   a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
@@ -101,39 +102,31 @@ below is a example program written in llmtml that runs a hook that validates age
     Skip 1 and 2 if we're performing 3,
     ...
   ]
-<define ai_slop>
-  text that uses writting patterns commonly associated with AI/LLMs. At our system level, it means that a given text received a score of < 90 from the reviewer
-<define mandatory_skills>
-  processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
-  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
-<define complex_review>
-  a review process with many moving parts or that requires multiple layers of tests, for example running QA end to end, reviewing complex and/or large pieces of code.
 <define test_review>
   true when review task contains test files, like rspec, jest files, etc.
-<define reviewer_types>
-  goldfish-codebase, goldfish-comprehension, goldfish-concept, goldfish-critic, goldfish-readiness
+<define reviewer>
+  an agent that was assigned to perform or work on a review task
+<define director>
+  a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
+<define expert_skill>
+   A skill that is specifically trained to perform better in specific repositories, folders or context
+<define complex_task>
+   a task that takes more than one agent or more than one kind of work to finish, for example a feature built end to end, a bug that spans many files or a whole system.
+<define ai_slop>
+  text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define path>
   {path}
 <define task>
   {task}
 <define date>
   {date}
-<define reviewer>
-  an agent whose type is one of reviewer_types
-<define manager>
-  the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
-<define director>
-  a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
-<define expert_skill>
-   A skill that is specifically trained to perform better in specific repositories, folders or context
-<define managed_company>
-   true when the current folder belongs to a company that an agent runs as its manager.
-<define development_project>
-   true when the current project keeps a development-state.yaml file.
+<define text_model>
+  a model that writes text. The agent runs the command of the loaded model with the text on standard input and uses the text that the command prints.
 
 
-# shared/actions.md
-
+# llmtml/actions.md
+<define break_process>
+  Do not execute any of the instruction below this point, report and exit.
 <define create_report_file>
   write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
 <define accept>
@@ -142,8 +135,14 @@ below is a example program written in llmtml that runs a hook that validates age
   the message is not sent. Go back to work on the findings.
 <define finish_hook>
   the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
-<define break_process>
-  Do not execute any of the instruction below this point, report and exit.
+
+
+# shared/concepts.md
+<define mandatory_skills>
+  processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
+  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
+<define agent_manager>
+  the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
 
 
 # processes/validate_skills_process.llmtml
@@ -151,14 +150,15 @@ below is a example program written in llmtml that runs a hook that validates age
   - Validate Skills Processes
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
-<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop, mandatory_skills, reviewer_types from shared_folder_path/concepts.md>
+<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
+<load mandatory_skills from shared_folder_path/concepts.md>
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
 <process>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent with a type from reviewer_types
+  - start reviewer agent
   <if retries > 3>
     - delete <date>-<task>-retry if exist
     - report issues to manager and prompt him to deal with the problematic agent
@@ -188,8 +188,9 @@ below is a example program written in llmtml that runs a hook that validates age
   - evaluate agent report
 <hook description>
   - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
-<load path, task, date, reviewer_types, reviewer, manager, director from shared_folder_path/concepts.md>
-<load create_report_file, accept, reject, finish_hook from shared_folder_path/actions.md>
+<load path, task, date, reviewer, director from llmtml/concepts.md>
+<load agent_manager from shared_folder_path/concepts.md>
+<load create_report_file, accept, reject, finish_hook from llmtml/actions.md>
 <load validate_skills_process from shared_folder_path/processes>
 <if "is this a report_message?" is true and you're not a reviewer>
   - run validate_skills_process

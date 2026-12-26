@@ -19,7 +19,7 @@ The text of a concept is written for the place where the name is used. In `use m
 
 A name whose text says what the agent does, such as `reject`, is a [named action](actions.md) and is kept apart from the concepts.
 
-Concepts that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The concepts that every system shares are kept in the [global concepts](../concepts.md) of this reference.
+Concepts that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The [global concepts](../concepts.md) of this reference can be loaded by every program.
 
 ### Keywords
 

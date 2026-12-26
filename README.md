@@ -2,6 +2,8 @@
 
 llmtml is a language for writing the instructions of an LLM as a program.
 
+This reference describes version 0.4.1 of the language. The [changelog](CHANGELOG.md) lists the changes of every version.
+
 ## Language
 
 - [Language](language.md)
@@ -21,9 +23,16 @@ llmtml is a language for writing the instructions of an LLM as a program.
   - [if](language/if.md)
 - [Processes](language/processes.md)
 - [Rules](language/rules.md)
-- [Global concepts](concepts.md), the names that mean the same in every system.
-- [Global actions](actions.md), the named actions that every system shares. A system keeps the names of its own in a concepts file and an actions file of its own.
 - [Proposed constructs](language/proposed.md)
+
+## Global names
+
+- [Global concepts](concepts.md)
+- [Global actions](actions.md)
+
+`concepts.md` declares the concepts that every program can load, such as `rule` and `report_message`. `actions.md` declares the named actions that every program can load, such as `accept` and `reject`.
+
+A concept or a named action that only one system uses is declared in a file of that system.
 
 ## Using the reference with your programs
 
@@ -31,5 +40,6 @@ Programs live in their own repository, and that repository brings this reference
 
 ## Other
 
+- [Changelog](CHANGELOG.md)
 - [Description of the approach](framework.md)
 - Syntax highlight for VS Code, in `vscode/`
