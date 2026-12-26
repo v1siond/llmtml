@@ -35,7 +35,7 @@ A loaded name is replaced by what its file defines. From the load statement on, 
 ```
 # potatos_path
 <define potato>
-  a round object with superpowers
+  - a round object with superpowers
 
 # the program
 <load potato from potatos_path>

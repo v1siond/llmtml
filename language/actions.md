@@ -36,11 +36,11 @@ A named action is a declaration that gives a name to something the agent does.
 
 ```
 <define name>           (1)
-  text
+  - text
 
 <define name>           (2)
-  action
-  action
+  - action
+  - action
 ```
 
 1) The name stands for what text tells the agent to do.
@@ -65,7 +65,7 @@ Named actions that several programs share are kept in one file, and each program
 <check_stock>
 
 <define reject>
-  the order is sent back to the waiter with the reason
+  - the order is sent back to the waiter with the reason
 
 <define load_attempts>
   - load the attempts file of the order if it exists
