@@ -16,6 +16,7 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 - An instruction written out as text is a line that begins with a dash: `- delete the attempts file`. A tag is only for a keyword or a loaded name.
 - A tag that holds one piece of content, such as the name of a program, holds it as plain text.
 - In a process file, `<Process Rules>` is written above the load statements.
+- A condition is read before anything else on its line: the agent answers everything from `if` to the end of the line first, and carries out the part before `if` only when the answer is true.
 
 ## 0.4.1 (2026-12-25)
 

@@ -37,6 +37,14 @@ name                       a name that is defined as true or false
 
 ### Notes
 
+A condition is read before anything else on its line. In forms (2) and (3) the condition is everything from `if` to the end of the line, and the agent answers it first. The action or the text before `if` is carried out only when the answer is true, and no part of it when the answer is false.
+
+```
+<send_receipt and close_order if the order is paid and it has no open items>
+```
+
+The agent first answers whether the order is paid and has no open items. Only then does it execute `send_receipt` and `close_order`.
+
 A block that ends the program makes `else` unnecessary, because the lines after it are reached only when its condition was false.
 
 ### Example
