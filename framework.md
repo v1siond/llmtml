@@ -57,29 +57,29 @@ below is a example program written in llmtml that runs a hook that validates age
 <if "is this a report_message?" is true and you're not a reviewer>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent
+  <start reviewer agent>
   <if retries > 3>
-    - delete <date>-<task>-retry if exist
-    - report issues to manager and prompt him to deal with the problematic agent
-    - reject and finish_hook
-  - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
+    <delete <date>-<task>-retry if exist>
+    <report issues to manager and prompt him to deal with the problematic agent>
+    <run reject and finish_hook>
+  <Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?>
   <if agent answer is true>
-    - delete <date>-<task>-retry if exist
-    - accept, create_report_file and finish_hook
+    <delete <date>-<task>-retry if exist>
+    <run accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
-    - instruct agent to reload communication skill follow strictly
-    - delete <date>-<task>-retry if exist
-    - fix and replace agents report
-    - accept, create_report_file and finish_hook
+    <instruct agent to reload communication skill follow strictly>
+    <delete <date>-<task>-retry if exist>
+    <fix and replace agents report>
+    <run accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
-      - delete <date>-<task>-retry if exist
-      - fix and replace agents report
-      - accept, create_report_file and finish_hook
-    - instruct agent to load mandatory_skills and validate it's work against the skills process
-    - increase retries + 1
-    - reject and finish_hook
-  - send your answer and findings to the agent that started you and finish_hook
+      <delete <date>-<task>-retry if exist>
+      <fix and replace agents report>
+      <run accept, create_report_file and finish_hook>
+    <instruct agent to load mandatory_skills and validate it's work against the skills process>
+    <increase retries + 1>
+    <run reject and finish_hook>
+  <send your answer and findings to the agent that started you and finish_hook>
 
 ```
 
@@ -147,52 +147,51 @@ below is a example program written in llmtml that runs a hook that validates age
 
 # processes/validate_skills_process.llmtml
 <Process Name>
-  - Validate Skills Processes
+  Validate Skills Processes
 <Process description>
-  - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
-<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
-<load mandatory_skills from shared_folder_path/concepts.md>
+  Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
+<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
+<load mandatory_skills from shared_folder_path/concepts.md>
 <process>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent
+  <start reviewer agent>
   <if retries > 3>
-    - delete <date>-<task>-retry if exist
-    - report issues to manager and prompt him to deal with the problematic agent
-    - reject and finish_hook
-  - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
+    <delete <date>-<task>-retry if exist>
+    <report issues to manager and prompt him to deal with the problematic agent>
+    <run reject and finish_hook>
+  <Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?>
   <if agent answer is true>
-    - delete <date>-<task>-retry if exist
-    - accept, create_report_file and finish_hook
+    <delete <date>-<task>-retry if exist>
+    <run accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
-    - instruct agent to reload communication skill follow strictly
-    - delete <date>-<task>-retry if exist
-    - fix and replace agents report
-    - accept, create_report_file and finish_hook
+    <instruct agent to reload communication skill follow strictly>
+    <delete <date>-<task>-retry if exist>
+    <fix and replace agents report>
+    <run accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
-      - delete <date>-<task>-retry if exist
-      - fix and replace agents report
-      - accept, create_report_file and finish_hook
-    - instruct agent to load mandatory_skills and validate it's work against the skills process
-    - increase retries + 1
-    - reject and finish_hook
-  - send your answer and findings to the agent that started you and finish_hook
+      <delete <date>-<task>-retry if exist>
+      <fix and replace agents report>
+      <run accept, create_report_file and finish_hook>
+    <instruct agent to load mandatory_skills and validate it's work against the skills process>
+    <increase retries + 1>
+    <run reject and finish_hook>
+  <send your answer and findings to the agent that started you and finish_hook>
 
 
 # hooks/evaluate_agent_report.llmtml
 <Hook Name>
-  - evaluate agent report
+  evaluate agent report
 <hook description>
-  - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
+  Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
 <load path, task, date, reviewer, director from llmtml/concepts.md>
 <load agent_manager from shared_folder_path/concepts.md>
 <load create_report_file, accept, reject, finish_hook from llmtml/actions.md>
 <load validate_skills_process from shared_folder_path/processes>
-<if "is this a report_message?" is true and you're not a reviewer>
-  - run validate_skills_process
-<accept, create_report_file and finish_hook if not report_message or reviewer>
+<run validate_skills_process if the answer to the following question "is this a report_message?" is true and you're not a reviewer>
+<run accept, create_report_file and finish_hook if not report_message or reviewer>
 ```
