@@ -26,7 +26,7 @@ A variable ends with the program. A value that must be available to a later exec
 attempts = <load the attempts file of the order, create it with 0 if it doesn't exist>
 <if attempts > 3>
   <reject>
-<increase attempts + 1>
+- increase attempts + 1
 ```
 
 ### See also

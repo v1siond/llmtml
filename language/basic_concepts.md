@@ -12,7 +12,7 @@ The lines indented under a [tag](tags.md) form the block of that tag. A block en
 
 A line that begins with `#` is a comment. The agent reads a comment and never executes it.
 
-An [action](actions.md) is an instruction written as a tag. A line that begins with a dash is an item of the content of a tag.
+An [action](actions.md) is an instruction. A tag executes a keyword or a loaded name, and a line that begins with a dash is an instruction written out as text.
 
 A [process](processes.md) is a named sequence of statements kept in its own file.
 
