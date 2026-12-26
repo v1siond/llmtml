@@ -40,7 +40,7 @@ A named action is a declaration that gives a name to something the agent does.
 
 A named action executes nothing by itself. It is executed where a program uses its name. It is shorter than a [process](processes.md), which has several steps and rules of its own, and it differs from a [rule](rules.md), which the agent follows in any context.
 
-Named actions that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The actions that every system shares are kept in the [global actions](../actions.md) of this reference.
+Named actions that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The [global actions](../actions.md) of this reference can be loaded by every program.
 
 ### Keywords
 

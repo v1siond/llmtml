@@ -28,6 +28,12 @@ Introduces concepts, named actions or a process that are declared in another fil
 
 A load statement appears above the first line that uses one of its names.
 
+### Paths
+
+A path begins at the folder that holds the programs. This reference is usually placed in that folder as `llmtml`, so that `llmtml/concepts.md` is the file of [global concepts](../concepts.md).
+
+The first part of a path may be a name whose value is given by the trigger that hands over the program, such as `shared_folder_path`.
+
 ### Keywords
 
 [`load`](keywords.md), [`from`](keywords.md), [`as`](keywords.md)
@@ -39,6 +45,8 @@ A load statement appears above the first line that uses one of its names.
 <load accept, reject from shared/actions.md>
 <load check_stock from shared/processes>
 <load text_model menu_writer_v2 from shared/models.md>
+<load rule from llmtml/concepts.md>                      # a global concept
+<load opening_hours from shared_folder_path/concepts.md> # the trigger names the folder
 
 - use model <menu_writer_v2> to write the menu of the day
 ```
