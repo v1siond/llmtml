@@ -33,8 +33,7 @@ A system builds its skills out of rules and [processes](processes.md): a rule sa
 ### Example
 
 ```
-<load concepts from llmtml/concepts.md>
-  - rule
+<load rule from llmtml/concepts.md>
 <Rule Name>
   Clean Hands
 <Rule Description>

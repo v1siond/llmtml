@@ -5,16 +5,11 @@ Introduces concepts, named actions or a process that are declared in another fil
 ### Syntax
 
 ```
-<load concepts from file>             (1)
-  - name, name, name as new_name
+<load name, name as new_name from file>     (1)
 
-<load actions from file>              (1)
-  - name, name
+<load name from folder>                     (2)
 
-<load process from folder>            (2)
-  - name
-
-<load kind name from file>            (3)
+<load kind name from file>                  (3)
 ```
 
 | | |
@@ -40,12 +35,9 @@ A load statement appears above the first line that uses one of its names.
 ### Example
 
 ```
-<load concepts from shared/concepts.md>
-  - order_arrived_after_closing_time as late_order
-<load actions from shared/actions.md>
-  - accept, reject
-<load process from shared/processes>
-  - check_stock
+<load order_arrived_after_closing_time as late_order from shared/concepts.md>
+<load accept, reject from shared/actions.md>
+<load check_stock from shared/processes>
 <load text_model menu_writer_v2 from shared/models.md>
 
 - use model <menu_writer_v2> to write the menu of the day
