@@ -1,6 +1,6 @@
 # Names
 
-A name is a sequence of letters, digits, spaces, underscores and dashes that refers to a definition, a variable, a list or a process.
+A name is a sequence of letters, digits, spaces, underscores and dashes that refers to a concept, a named action, a variable, a list or a process.
 
 ### Syntax
 
@@ -16,7 +16,7 @@ name            (1)
 
 ### Explanation
 
-The first character of a name must be a letter. Names are case-insensitive, and a space is equivalent to an underscore: `Process Rules` and `process_rules` are the same name.
+The first character of a name must be a letter. Names are case-insensitive, and a space is equivalent to an underscore: `Process Rules` and `process_rules` are the same name. The name of a concept or of a named action is written with underscores, such as `report_message`, so that it reads as one name inside a sentence.
 
 A name that also exists outside the program, such as the name of a skill, must be written exactly as it is written there.
 

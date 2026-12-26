@@ -74,7 +74,7 @@
           "name": "keyword.control.llmtml"
         },
         {
-          "match": "(?i)\\b(accept|reject|finish hook)\\b",
+          "match": "(?i)\\b(accept|reject|finish_hook)\\b",
           "name": "keyword.control.result.llmtml"
         },
         {
@@ -134,7 +134,7 @@
           "name": "keyword.control.conditional.llmtml"
         },
         {
-          "match": "(?i)\\b(accept|reject|finish hook)\\b",
+          "match": "(?i)\\b(accept|reject|finish_hook)\\b",
           "name": "keyword.control.result.llmtml"
         },
         {

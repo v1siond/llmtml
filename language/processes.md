@@ -29,8 +29,7 @@ The statements of the process are executed in sequence. Execution then continues
 ### Example
 
 ```
-<load process from shared/processes>
-  - check_stock
+<load check_stock from shared/processes>
 <if the order has items>
   - run check_stock
 ```
