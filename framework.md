@@ -61,24 +61,24 @@ below is a example program written in llmtml that runs a hook that validates age
   <if retries > 3>
     <delete <date>-<task>-retry if exist>
     <report issues to manager and prompt him to deal with the problematic agent>
-    <run reject and finish_hook>
+    <reject and finish_hook>
   <Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?>
   <if agent answer is true>
     <delete <date>-<task>-retry if exist>
-    <run accept, create_report_file and finish_hook>
+    <accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
     <instruct agent to reload communication skill follow strictly>
     <delete <date>-<task>-retry if exist>
     <fix and replace agents report>
-    <run accept, create_report_file and finish_hook>
+    <accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       <delete <date>-<task>-retry if exist>
       <fix and replace agents report>
-      <run accept, create_report_file and finish_hook>
+      <accept, create_report_file and finish_hook>
     <instruct agent to load mandatory_skills and validate it's work against the skills process>
     <increase retries + 1>
-    <run reject and finish_hook>
+    <reject and finish_hook>
   <send your answer and findings to the agent that started you and finish_hook>
 
 ```
@@ -162,24 +162,24 @@ below is a example program written in llmtml that runs a hook that validates age
   <if retries > 3>
     <delete <date>-<task>-retry if exist>
     <report issues to manager and prompt him to deal with the problematic agent>
-    <run reject and finish_hook>
+    <reject and finish_hook>
   <Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?>
   <if agent answer is true>
     <delete <date>-<task>-retry if exist>
-    <run accept, create_report_file and finish_hook>
+    <accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
     <instruct agent to reload communication skill follow strictly>
     <delete <date>-<task>-retry if exist>
     <fix and replace agents report>
-    <run accept, create_report_file and finish_hook>
+    <accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       <delete <date>-<task>-retry if exist>
       <fix and replace agents report>
-      <run accept, create_report_file and finish_hook>
+      <accept, create_report_file and finish_hook>
     <instruct agent to load mandatory_skills and validate it's work against the skills process>
     <increase retries + 1>
-    <run reject and finish_hook>
+    <reject and finish_hook>
   <send your answer and findings to the agent that started you and finish_hook>
 
 
@@ -193,5 +193,5 @@ below is a example program written in llmtml that runs a hook that validates age
 <load create_report_file, accept, reject, finish_hook from llmtml/actions.md>
 <load validate_skills_process from shared_folder_path/processes>
 <run validate_skills_process if the answer to the following question "is this a report_message?" is true and you're not a reviewer>
-<run accept, create_report_file and finish_hook if not report_message or reviewer>
+<accept, create_report_file and finish_hook if not report_message or reviewer>
 ```

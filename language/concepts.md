@@ -32,7 +32,7 @@ Concepts that several programs share are kept in one file, and each program intr
   an order that arrived after closing time
 
 <if the order is a late_order>
-  <run reject>
+  <reject>
 ```
 
 ### See also
