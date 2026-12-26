@@ -11,7 +11,7 @@ name            (1)
 ```
 
 1) The name itself, as written in a declaration.
-2) A use of the name inside a tag or an action. The agent replaces it with the value of the name.
+2) A use of the name inside a tag. The agent replaces it with the value of the name.
 3) A placeholder. The trigger that hands over the program fills it in before the agent receives the program.
 
 ### Explanation
@@ -26,7 +26,7 @@ Every name is introduced by a [declaration](declarations.md) above the first lin
 
 ```
 retries = 0                                 # declares retries
-- delete <date>-<task>-retry if exist       # uses date and task
+<delete <date>-<task>-retry if exist>      # uses date and task
 ```
 
 ### See also

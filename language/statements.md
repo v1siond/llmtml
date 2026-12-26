@@ -6,8 +6,8 @@ Statements are the lines of an llmtml program that are executed in sequence. For
 <load accept, reject from shared/actions.md>       # load statement
 attempts = 0                                       # declaration
 <if the order has no items>                        # if statement
-  - reject                                         # action
-- accept                                           # action
+  <run reject>                                     # action
+<run accept>                                       # action
 ```
 
 llmtml includes the following types of statements:

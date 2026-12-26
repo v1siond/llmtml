@@ -6,9 +6,9 @@ A program is a text file with the extension `.llmtml` that an agent executes.
 
 ```
 <Hook Name>
-  - name
+  name
 <hook description>
-  - text
+  text
 load-statements
 statements
 ```
@@ -32,13 +32,13 @@ When a statement cannot be executed, the program stops at that statement, and th
 
 ```
 <Hook Name>
-  - check order
+  check order
 <hook description>
-  - Runs before an order is sent to the kitchen
+  Runs before an order is sent to the kitchen
 <load accept, reject from shared/actions.md>
 <if the order has no items>
-  - reject
-- accept
+  <run reject>
+<run accept>
 ```
 
 ### See also

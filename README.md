@@ -2,7 +2,7 @@
 
 llmtml is a language for writing the instructions of an LLM as a program.
 
-This reference describes version 0.4.1 of the language. The [changelog](CHANGELOG.md) lists the changes of every version.
+This reference describes version 0.5.0 of the language. The [changelog](CHANGELOG.md) lists the changes of every version.
 
 ## Language
 

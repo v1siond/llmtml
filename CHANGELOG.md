@@ -4,6 +4,16 @@ This page lists the changes of every version of the llmtml language and of this 
 
 The syntax highlight for VS Code in `vscode/` has a version of its own, which is kept in `vscode/package.json`.
 
+## 0.5.0 (2026-12-25)
+
+### Changed
+
+- An [action](language/actions.md) is written as a tag: `<run check_stock>`, `<start a reviewer agent>`. Before this version it was a line that began with a dash.
+- A line that begins with a dash is an item of the content of a [tag](language/tags.md), and it is never executed.
+- A tag that holds one piece of content, such as the name of a program, holds it as plain text.
+- The form `- text if condition` of [if](language/if.md) is removed. `<text if condition>` replaces it.
+- In a process file, `<Process Rules>` is written above the load statements.
+
 ## 0.4.1 (2026-12-25)
 
 ### Added

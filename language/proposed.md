@@ -43,7 +43,7 @@ A [process](processes.md) states the values it takes and gives a value back. A p
   - name, name
 <process>
   statements
-  - return value
+  <return value>
 
 result = <run name with value, value>
 ```
