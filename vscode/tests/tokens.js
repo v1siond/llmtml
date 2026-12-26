@@ -46,6 +46,10 @@ const cases = [
   ["  <modified files>", "modified", "entity.name.tag.llmtml"],
   ["<Rule Name>", "Rule", "entity.name.tag.llmtml"],
   ["<exception>", "exception", "entity.name.tag.llmtml"],
+  ["<run load_agents_mandatory_skills>", "run", "keyword.control.llmtml"],
+  ["  <run reject and finish_hook>", "reject", "keyword.control.result.llmtml"],
+  ["  <start reviewer agent>", "start", "keyword.control.llmtml"],
+  ["<run validate_skills_process if you're not a reviewer>", "if you", "keyword.control.conditional.llmtml"],
   ["  a plain line of text", "plain", "source.llmtml"],
 ];
 

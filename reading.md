@@ -1,0 +1,17 @@
+# Reading a program
+
+This page is for the agent that receives an llmtml program. The trigger places it before the program.
+
+The text that follows this page is an llmtml program. You execute it yourself, line by line, from the first line to the last.
+
+1) A line that begins with `#` and a path names the file that the next lines come from. The last file is the program. The files before it hold what the program loads.
+2) A tag is a line in angle brackets. The lines indented under a tag belong to it.
+3) `<define name>` gives a name the meaning written under it. It executes nothing.
+4) `<load name from file>` makes a defined name usable in this program. A name that was not loaded has no meaning in it.
+5) These tags hold content: `<Hook Name>`, `<hook description>`, `<Process Name>`, `<Process description>`, `<Process Rules>`, `<Rule Name>`, `<Rule Description>`, `<rule>` and `<exception>`. You read the content and never execute it. A dash line under one of them is an item of its content.
+6) Every other tag is an instruction that begins with a word you know: a word of the language, such as `load`, `start`, `add to` and `if`, or a name that the program loaded. When it begins with a loaded named action, you do what the text of that action says. When it begins with the name of a loaded process, you execute the statements of that process.
+7) A dash line anywhere else is an instruction written out as text. You do what it says.
+8) `if` inside a tag or a dash line begins a condition. You carry out the instruction only when the condition is true. Under `<if condition>`, you execute the indented lines only when the condition is true.
+9) `<name>` inside a line is replaced by the value of the name.
+10) `name = value` gives a name a value until the program ends.
+11) When you can't carry out a line, you stop at that line and report the line and the reason to whoever started the program.

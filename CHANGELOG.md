@@ -4,6 +4,19 @@ This page lists the changes of every version of the llmtml language and of this 
 
 The syntax highlight for VS Code in `vscode/` has a version of its own, which is kept in `vscode/package.json`.
 
+## 0.5.0 (2026-12-25)
+
+### Added
+
+- [Reading a program](reading.md), the page that an agent receives before a program.
+
+### Changed
+
+- A named action or a process that the program loaded is executed by a tag that begins with its name: `<reject and finish_hook>`, `<check_stock>`. `run` is no longer written.
+- An instruction written out as text is a line that begins with a dash: `- delete the attempts file`. A tag is only for a keyword or a loaded name.
+- A tag that holds one piece of content, such as the name of a program, holds it as plain text.
+- In a process file, `<Process Rules>` is written above the load statements.
+
 ## 0.4.1 (2026-12-25)
 
 ### Added
