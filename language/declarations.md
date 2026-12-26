@@ -20,8 +20,7 @@ An agent that a program starts sees none of the variables of that program.
 ### Example
 
 ```
-<load actions from shared/actions.md>             # introduces accept and reject
-  - accept, reject
+<load accept, reject from shared/actions.md>       # introduces accept and reject
 <define late_order>                                # introduces late_order
   the order arrived after closing time
 attempts = 0                                       # introduces attempts

@@ -151,8 +151,7 @@ below is a example program written in llmtml that runs a hook that validates age
   - Validate Skills Processes
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
-<load concepts from shared_folder_path/concepts.md>
-  - report_message, good_reason_to_skip_process_steps as good_reason, ai_slop, mandatory_skills, reviewer_types
+<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop, mandatory_skills, reviewer_types from shared_folder_path/concepts.md>
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
@@ -189,12 +188,9 @@ below is a example program written in llmtml that runs a hook that validates age
   - evaluate agent report
 <hook description>
   - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
-<load concepts from shared_folder_path/concepts.md>
-  - path, task, date, reviewer_types, reviewer, manager, director
-<load actions from shared_folder_path/actions.md>
-  - create_report_file, accept, reject, finish_hook
-<load process from shared_folder_path/processes>
-  - validate_skills_process
+<load path, task, date, reviewer_types, reviewer, manager, director from shared_folder_path/concepts.md>
+<load create_report_file, accept, reject, finish_hook from shared_folder_path/actions.md>
+<load validate_skills_process from shared_folder_path/processes>
 <if "is this a report_message?" is true and you're not a reviewer>
   - run validate_skills_process
 <accept, create_report_file and finish_hook if not report_message or reviewer>
