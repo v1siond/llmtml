@@ -5,9 +5,9 @@ This is a list of the reserved keywords of llmtml. Since they are used by the la
 | | | |
 |---|---|---|
 | [`add to`](lists.md) (1) | [`for each`](proposed.md) (2) | [`rule`](rules.md) (1) |
-| [`as`](load.md) (1) | [`from`](load.md) (1) | [`run`](processes.md) |
-| [`define`](concepts.md) | [`if`](if.md) | [`start`](actions.md) |
-| [`else`](if.md) | [`load`](load.md) | [`takes`](proposed.md) (2) |
+| [`as`](load.md) (1) | [`from`](load.md) (1) | [`start`](actions.md) |
+| [`define`](concepts.md) | [`if`](if.md) | [`takes`](proposed.md) (2) |
+| [`else`](if.md) | [`load`](load.md) | |
 | [`else if`](if.md) | [`repeat`](proposed.md) (2) | |
 | [`exception`](rules.md) (1) | [`return`](proposed.md) (2) | |
 

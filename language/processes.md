@@ -5,7 +5,7 @@ A process is a named sequence of statements that is kept in its own file, so tha
 ### Syntax
 
 ```
-<Process Name>               the name that programs use to load and run the process
+<Process Name>               the name that programs use to load and execute the process
   name
 <Process description>        what the process does
   text
@@ -18,20 +18,20 @@ load-statements              any number of load statements
 
 ### Explanation
 
-A program introduces a process with a [load](load.md) statement and executes it with a `run` [action](actions.md).
+A program introduces a process with a [load](load.md) statement and executes it with a tag that begins with its name.
 
 ```
-<run name>
+<name>
 ```
 
-The statements of the process are executed in sequence. Execution then continues after the `run` action, unless a statement of the process ended the program.
+The statements of the process are executed in sequence. Execution then continues after that tag, unless a statement of the process ended the program.
 
 ### Example
 
 ```
 <load check_stock from shared/processes>
 <if the order has items>
-  <run check_stock>
+  <check_stock>
 ```
 
 ### See also

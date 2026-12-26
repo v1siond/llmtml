@@ -6,15 +6,15 @@ An action is an instruction that the agent carries out. It is written as a [tag]
 
 ```
 <named_action>                 (1)
-<instruction>                  (2)
-<run name>                     (3)
+<process_name>                 (2)
+<instruction>                  (3)
 <start text>                   (4)
 <action if condition>          (5)
 ```
 
 1) Executes a named action that the program declared or loaded. Several of them may share one tag: `<reject and finish_hook>`.
-2) The agent does what the tag says, such as `<delete the attempts file>`.
-3) Executes the [process](processes.md) that has that name.
+2) Executes the [process](processes.md) that has that name and that the program loaded.
+3) The agent does what the tag says, such as `<delete the attempts file>`.
 4) Starts another agent, which carries out its own instructions.
 5) Any of the forms above, executed only when condition is true.
 
@@ -22,7 +22,7 @@ An action is an instruction that the agent carries out. It is written as a [tag]
 
 A tag is an action unless it is one of the tags that hold content, which the pages of [programs](programs.md), [processes](processes.md) and [rules](rules.md) list, or a [declaration](declarations.md), or an [if](if.md) statement.
 
-A [load](load.md) statement makes a named action a word of the program. From that line on, a tag that begins with the name is executed as the text of the action says, and nothing is written in front of the name.
+A [load](load.md) statement makes a named action or a process a word of the program. From that line on, a tag that begins with the name executes it, and nothing is written in front of the name.
 
 An action belongs to the tag it is indented under, and is executed when the block of that tag is executed. An action with no tag above it belongs to the program.
 
@@ -52,7 +52,7 @@ Named actions that several programs share are kept in one file, and each program
 
 ### Keywords
 
-[`start`](keywords.md), [`run`](keywords.md), [`if`](keywords.md), [`define`](keywords.md)
+[`start`](keywords.md), [`if`](keywords.md), [`define`](keywords.md)
 
 ### Example
 
@@ -61,7 +61,7 @@ Named actions that several programs share are kept in one file, and each program
   <delete the attempts file if it exists>
   <reject, tell the waiter the reason>
 <start a reviewer agent>
-<run check_stock>
+<check_stock>
 
 <define reject>
   the order is sent back to the waiter with the reason

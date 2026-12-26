@@ -9,7 +9,7 @@ The text that follows this page is an llmtml program. You execute it yourself, l
 3) `<define name>` gives a name the meaning written under it. It executes nothing.
 4) `<load name from file>` makes a defined name usable in this program. A name that was not loaded has no meaning in it.
 5) These tags hold content: `<Hook Name>`, `<hook description>`, `<Process Name>`, `<Process description>`, `<Process Rules>`, `<Rule Name>`, `<Rule Description>`, `<rule>` and `<exception>`. You read the content and never execute it. A dash line under one of them is an item of its content.
-6) Every other tag is an instruction, and you carry it out. When it begins with a loaded named action, you do what the text of that action says. When it begins with `run`, you execute the process that has that name. Otherwise you do what the tag says.
+6) Every other tag is an instruction, and you carry it out. When it begins with a loaded named action, you do what the text of that action says. When it begins with the name of a loaded process, you execute the statements of that process. Otherwise you do what the tag says.
 7) `if` inside a tag begins a condition. You carry out the instruction only when the condition is true. Under `<if condition>`, you execute the indented lines only when the condition is true.
 8) `<name>` inside a line is replaced by the value of the name.
 9) `name = value` gives a name a value until the program ends.
