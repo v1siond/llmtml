@@ -14,7 +14,7 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 
 - A named action or a process that the program loaded is executed by a tag that begins with its name: `<reject and finish_hook>`, `<check_stock>`. `run` is no longer written.
 - An instruction written out as text is a line that begins with a dash: `- delete the attempts file`. A tag is only for a keyword or a loaded name.
-- A tag that holds one piece of content, such as the name of a program, holds it as plain text.
+- Every line of text begins with a dash: the name and the description of a program, the text of a definition, an item of a rule, and an instruction written out as text. Only a value, such as a path or a list, is written without one.
 - In a process file, `<Process Rules>` is written above the load statements.
 - A condition is read before anything else on its line: the agent answers everything from `if` to the end of the line first, and carries out the part before `if` only when the answer is true.
 - A loaded name is replaced by what its file defines, wherever the name is written in the program.

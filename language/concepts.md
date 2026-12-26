@@ -6,7 +6,7 @@ A concept is a declaration that gives a name a meaning.
 
 ```
 <define name>
-  text
+  - text
 ```
 
 The name means text. Wherever the name is used, the agent reads it with that meaning.
@@ -29,7 +29,7 @@ Concepts that several programs share are kept in one file, and each program intr
 
 ```
 <define late_order>
-  an order that arrived after closing time
+  - an order that arrived after closing time
 
 <if the order is a late_order>
   <reject>

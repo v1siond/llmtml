@@ -6,9 +6,9 @@ A process is a named sequence of statements that is kept in its own file, so tha
 
 ```
 <Process Name>               the name that programs use to load and execute the process
-  name
+  - name
 <Process description>        what the process does
-  text
+  - text
 <Process Rules>              optional: which agent executes the statements
   - text
 load-statements              any number of load statements
