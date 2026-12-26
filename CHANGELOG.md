@@ -13,7 +13,7 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 ### Changed
 
 - An [action](language/actions.md) is written as a tag: `<run check_stock>`, `<start a reviewer agent>`. Before this version it was a line that began with a dash.
-- A named action that the program loaded is executed by a tag that begins with its name, such as `<reject and finish_hook>`. `run` is written only in front of the name of a process.
+- A named action that the program loaded is executed by a tag that begins with its name, such as `<reject and finish_hook>`. A loaded process is executed the same way, such as `<check_stock>`, and `run` is no longer written.
 - A line that begins with a dash is an item of the content of a [tag](language/tags.md), and it is never executed.
 - A tag that holds one piece of content, such as the name of a program, holds it as plain text.
 - The form `- text if condition` of [if](language/if.md) is removed. `<text if condition>` replaces it.

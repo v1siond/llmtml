@@ -192,6 +192,6 @@ below is a example program written in llmtml that runs a hook that validates age
 <load agent_manager from shared_folder_path/concepts.md>
 <load create_report_file, accept, reject, finish_hook from llmtml/actions.md>
 <load validate_skills_process from shared_folder_path/processes>
-<run validate_skills_process if the answer to the following question "is this a report_message?" is true and you're not a reviewer>
+<validate_skills_process if the answer to the following question "is this a report_message?" is true and you're not a reviewer>
 <accept, create_report_file and finish_hook if not report_message or reviewer>
 ```
