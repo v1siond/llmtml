@@ -17,6 +17,7 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 - A tag that holds one piece of content, such as the name of a program, holds it as plain text.
 - In a process file, `<Process Rules>` is written above the load statements.
 - A condition is read before anything else on its line: the agent answers everything from `if` to the end of the line first, and carries out the part before `if` only when the answer is true.
+- A loaded name is replaced by what its file defines, wherever the name is written in the program.
 
 ## 0.4.1 (2026-12-25)
 
