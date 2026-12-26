@@ -1,28 +1,30 @@
 # load statement
 
-Introduces definitions or a process that are declared in another file.
+Introduces concepts, named actions or a process that are declared in another file.
 
 ### Syntax
 
 ```
-<load definitions from file>          (1)
-  - name, name, name as new_name
+<load name, name as new_name from file>     (1)
 
-<load process from folder>            (2)
-  - name
+<load name from folder>                     (2)
+
+<load kind name from file>                  (3)
 ```
 
 | | |
 |---|---|
-| file | the path of a file of [definitions](definitions.md) |
+| file | the path of a file of [concepts](concepts.md) or of [named actions](actions.md) |
 | folder | the path of a folder of [process](processes.md) files |
 | name | a name declared in that file, or the name of a process |
-| new_name | the name that the loaded definition has inside this program |
+| new_name | the name that the loaded concept or action has inside this program |
+| kind | a loaded concept that says how a thing of that kind is used, for example `text_model` |
 
 ### Explanation
 
-1) Introduces the listed definitions. Only the listed names are introduced.
+1) Introduces the listed concepts or named actions. Only the listed names are introduced.
 2) Introduces the process that has that name.
+3) Introduces one name as a thing of that kind. The concept of the name holds only what changes from one thing of the kind to another, such as a path or a command, and the concept of the kind says how it is used.
 
 A load statement appears above the first line that uses one of its names.
 
@@ -33,10 +35,12 @@ A load statement appears above the first line that uses one of its names.
 ### Example
 
 ```
-<load definitions from shared/definitions.md>
-  - accept, reject, order_arrived_after_closing_time as late_order
-<load process from shared/processes>
-  - check_stock
+<load order_arrived_after_closing_time as late_order from shared/concepts.md>
+<load accept, reject from shared/actions.md>
+<load check_stock from shared/processes>
+<load text_model menu_writer_v2 from shared/models.md>
+
+- use model <menu_writer_v2> to write the menu of the day
 ```
 
 ### See also
