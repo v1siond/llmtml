@@ -37,8 +37,8 @@ When a statement cannot be executed, the program stops at that statement, and th
   - Runs before an order is sent to the kitchen
 <load accept, reject from shared/actions.md>
 <if the order has no items>
-  - reject
-- accept
+  <reject>
+<accept>
 ```
 
 ### See also

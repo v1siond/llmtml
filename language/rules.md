@@ -7,9 +7,9 @@ A rule is a named set of instructions that an agent follows in every context, an
 ```
 load-statements              the load of the rule concept, and of any other name the rule uses
 <Rule Name>                  the name that agents and programs use for the rule
-  name
+  - name
 <Rule Description>           what the rule ensures
-  text
+  - text
 <rule>                       the instructions that are always followed
   - instruction
 <exception>                  optional: the only cases in which an instruction of the rule is not mandatory
@@ -35,9 +35,9 @@ A system builds its skills out of rules and [processes](processes.md): a rule sa
 ```
 <load rule from llmtml/concepts.md>
 <Rule Name>
-  Clean Hands
+  - Clean Hands
 <Rule Description>
-  Ensures that no dish is touched with dirty hands
+  - Ensures that no dish is touched with dirty hands
 <rule>
   - Wash your hands before you touch any ingredient of an order.
 <exception>
