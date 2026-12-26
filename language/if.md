@@ -40,8 +40,8 @@ A block that ends the program makes `else` unnecessary, because the lines after 
 
 ```
 <if attempts > 3>
-  <run reject>
-<run accept if the order is complete>
+  <reject>
+<accept if the order is complete>
 <call the waiter if the table is waiting>
 ```
 

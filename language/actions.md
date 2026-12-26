@@ -5,18 +5,24 @@ An action is an instruction that the agent carries out. It is written as a [tag]
 ### Syntax
 
 ```
-<text>                     (1)
-<text if condition>        (2)
-<start text>               (3)
-<run name>                 (4)
+<named_action>                 (1)
+<instruction>                  (2)
+<run name>                     (3)
+<start text>                   (4)
+<action if condition>          (5)
 ```
 
-1) The agent carries out text.
-2) The agent carries out text only when condition is true.
-3) Starts another agent, which carries out its own instructions.
-4) Executes the [process](processes.md) or the named actions that have those names.
+1) Executes a named action that the program declared or loaded. Several of them may share one tag: `<reject and finish_hook>`.
+2) The agent does what the tag says, such as `<delete the attempts file>`.
+3) Executes the [process](processes.md) that has that name.
+4) Starts another agent, which carries out its own instructions.
+5) Any of the forms above, executed only when condition is true.
 
 ### Explanation
+
+A tag is an action unless it is one of the tags that hold content, which the pages of [programs](programs.md), [processes](processes.md) and [rules](rules.md) list, or a [declaration](declarations.md), or an [if](if.md) statement.
+
+A [load](load.md) statement makes a named action a word of the program. From that line on, a tag that begins with the name is executed as the text of the action says, and nothing is written in front of the name.
 
 An action belongs to the tag it is indented under, and is executed when the block of that tag is executed. An action with no tag above it belongs to the program.
 
@@ -38,7 +44,7 @@ A named action is a declaration that gives a name to something the agent does.
 ```
 
 1) The name stands for what text tells the agent to do.
-2) The name stands for a sequence of actions. They are executed where the name is used as a statement or as a value.
+2) The name stands for a sequence of actions. They are executed where the name begins a tag or is used as a value.
 
 A named action executes nothing by itself. It is executed where a program uses its name. It is shorter than a [process](processes.md), which has several steps and rules of its own, and it differs from a [rule](rules.md), which the agent follows in any context.
 
@@ -53,7 +59,7 @@ Named actions that several programs share are kept in one file, and each program
 ```
 <if the order has no items>
   <delete the attempts file if it exists>
-  <run reject, tell the waiter the reason>
+  <reject, tell the waiter the reason>
 <start a reviewer agent>
 <run check_stock>
 
