@@ -34,11 +34,11 @@ below is a example program written in llmtml that runs a hook that validates age
 
 ```
 <hook description>
-  Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
+  - Runs after agents send message, it starts a reviewer agent that identifies and evaluates reports messages, if report it's compliant with human language, it accepts it. if it doesn't, it rejects it and runs a skill validation protocol
 <define report_message>
-  a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
+  - a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
-  Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  - Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
   [
     Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
     Skip 1 if we're performing 2,
@@ -49,36 +49,36 @@ below is a example program written in llmtml that runs a hook that validates age
 
 
 <define ai_slop>
-  text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
+  - text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
-  processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
-  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
+  - processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
+  - For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
   
 <if "is this a report_message?" is true and you're not a reviewer>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent
+  <start reviewer agent>
   <if retries > 3>
     - delete <date>-<task>-retry if exist
     - report issues to manager and prompt him to deal with the problematic agent
-    - reject and finish_hook
+    <reject and finish_hook>
   - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
   <if agent answer is true>
     - delete <date>-<task>-retry if exist
-    - accept, create_report_file and finish_hook
+    <accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
     - instruct agent to reload communication skill follow strictly
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
-    - accept, create_report_file and finish_hook
+    <accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       - delete <date>-<task>-retry if exist
       - fix and replace agents report
-      - accept, create_report_file and finish_hook
+      <accept, create_report_file and finish_hook>
     - instruct agent to load mandatory_skills and validate it's work against the skills process
     - increase retries + 1
-    - reject and finish_hook
+    <reject and finish_hook>
   - send your answer and findings to the agent that started you and finish_hook
 
 ```
@@ -90,11 +90,11 @@ below is a example program written in llmtml that runs a hook that validates age
 ```
 # llmtml/concepts.md
 <define rule>
-  A non negotiable instruction that must be followed in any context. Only the rule defines it's limitations
+  - A non negotiable instruction that must be followed in any context. Only the rule defines it's limitations
 <define report_message>
-  a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
+  - a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
-  Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  - Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
   [
     Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
     Skip 1 if we're performing 2,
@@ -103,46 +103,46 @@ below is a example program written in llmtml that runs a hook that validates age
     ...
   ]
 <define test_review>
-  true when review task contains test files, like rspec, jest files, etc.
+  - true when review task contains test files, like rspec, jest files, etc.
 <define reviewer>
-  an agent that was assigned to perform or work on a review task
+  - an agent that was assigned to perform or work on a review task
 <define director>
-  a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
+  - a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
 <define expert_skill>
-   A skill that is specifically trained to perform better in specific repositories, folders or context
+   - A skill that is specifically trained to perform better in specific repositories, folders or context
 <define complex_task>
-   a task that takes more than one agent or more than one kind of work to finish, for example a feature built end to end, a bug that spans many files or a whole system.
+   - a task that takes more than one agent or more than one kind of work to finish, for example a feature built end to end, a bug that spans many files or a whole system.
 <define ai_slop>
-  text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
+  - text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define path>
-  {path}
+  - {path}
 <define task>
-  {task}
+  - {task}
 <define date>
-  {date}
+  - {date}
 <define text_model>
-  a model that writes text. The agent runs the command of the loaded model with the text on standard input and uses the text that the command prints.
+  - a model that writes text. The agent runs the command of the loaded model with the text on standard input and uses the text that the command prints.
 
 
 # llmtml/actions.md
 <define break_process>
-  Do not execute any of the instruction below this point, report and exit.
+  - Do not execute any of the instruction below this point, report and exit.
 <define create_report_file>
-  write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
+  - write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
 <define accept>
-  all validations pass, message is sent. create_report_file with the message and send it.
+  - all validations pass, message is sent. create_report_file with the message and send it.
 <define reject>
-  the message is not sent. Go back to work on the findings.
+  - the message is not sent. Go back to work on the findings.
 <define finish_hook>
-  the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
+  - the reviewer sends its answer and findings to the agent that started it, as its last message. The agent reads that answer and acts on it before anything else. Then stop running the program at this line.
 
 
 # shared/concepts.md
 <define mandatory_skills>
-  processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
-  For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
+  - processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
+  - For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
 <define agent_manager>
-  the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
+  - the top and main agent that manages multilayer harness, usually running through company-manager skill or autodevelopment.
 
 
 # processes/validate_skills_process.llmtml
@@ -150,36 +150,36 @@ below is a example program written in llmtml that runs a hook that validates age
   - Validate Skills Processes
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
-<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
-<load mandatory_skills from shared_folder_path/concepts.md>
 <Process Rules>
   - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
+<load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
+<load mandatory_skills from shared_folder_path/concepts.md>
 <process>
   retries = <load <date>-<task>-retry file inside <path>, create file if it doesn't exist with 0>
   <create_report_file and finish_hook if report was already sent, accept>
-  - start reviewer agent
+  <start reviewer agent>
   <if retries > 3>
     - delete <date>-<task>-retry if exist
     - report issues to manager and prompt him to deal with the problematic agent
-    - reject and finish_hook
+    <reject and finish_hook>
   - Ask questions to agent: Are mandatory_skills loaded and did you follow the process strictly from said skills?
   <if agent answer is true>
     - delete <date>-<task>-retry if exist
-    - accept, create_report_file and finish_hook
+    <accept, create_report_file and finish_hook>
   <if the only skill that failed is language, which mean text is ai_slop>
     - instruct agent to reload communication skill follow strictly
     - delete <date>-<task>-retry if exist
     - fix and replace agents report
-    - accept, create_report_file and finish_hook
+    <accept, create_report_file and finish_hook>
   <ask question: why? if mandatory_skills other than language failed>
     <if agent has good_reason?>
       - delete <date>-<task>-retry if exist
       - fix and replace agents report
-      - accept, create_report_file and finish_hook
+      <accept, create_report_file and finish_hook>
     - instruct agent to load mandatory_skills and validate it's work against the skills process
     - increase retries + 1
-    - reject and finish_hook
+    <reject and finish_hook>
   - send your answer and findings to the agent that started you and finish_hook
 
 
@@ -192,7 +192,6 @@ below is a example program written in llmtml that runs a hook that validates age
 <load agent_manager from shared_folder_path/concepts.md>
 <load create_report_file, accept, reject, finish_hook from llmtml/actions.md>
 <load validate_skills_process from shared_folder_path/processes>
-<if "is this a report_message?" is true and you're not a reviewer>
-  - run validate_skills_process
+<validate_skills_process if the answer to the following question "is this a report_message?" is true and you're not a reviewer>
 <accept, create_report_file and finish_hook if not report_message or reviewer>
 ```
