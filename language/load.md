@@ -28,6 +28,22 @@ Introduces concepts, named actions or a process that are declared in another fil
 
 A load statement appears above the first line that uses one of its names.
 
+### Meaning of a loaded name
+
+A loaded name is replaced by what its file defines. From the load statement on, wherever the name is written, in a tag, in a dash line or in a condition, the agent reads the line with the definition in place of the name.
+
+```
+# potatos_path
+<define potato>
+  a round object with superpowers
+
+# the program
+<load potato from potatos_path>
+- peel every potato
+```
+
+In the program, potato means a round object with superpowers, so the agent peels every round object with superpowers.
+
 ### Paths
 
 A path begins at the folder that holds the programs. This reference is usually placed in that folder as `llmtml`, so that `llmtml/concepts.md` is the file of [global concepts](../concepts.md).
