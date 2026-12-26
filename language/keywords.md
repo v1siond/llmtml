@@ -14,7 +14,7 @@ This is a list of the reserved keywords of llmtml. Since they are used by the la
 - (1) reserved only inside the construct it belongs to.
 - (2) proposed, used by no program yet.
 
-A keyword is the first word of a tag. `if`, `else` and `else if` are keywords at any position inside a tag.
+A keyword is the first word of a tag. `if`, `else` and `else if` are keywords at any position inside a tag or a dash line.
 
 ### See also
 

@@ -48,7 +48,7 @@ The first part of a path may be a name whose value is given by the trigger that 
 <load rule from llmtml/concepts.md>                      # a global concept
 <load opening_hours from shared_folder_path/concepts.md> # the trigger names the folder
 
-<use model <menu_writer_v2> to write the menu of the day>
+- use model <menu_writer_v2> to write the menu of the day
 ```
 
 ### See also

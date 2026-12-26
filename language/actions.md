@@ -1,26 +1,26 @@
 # Actions
 
-An action is an instruction that the agent carries out. It is written as a [tag](tags.md).
+An action is an instruction that the agent carries out.
 
 ### Syntax
 
 ```
 <named_action>                 (1)
 <process_name>                 (2)
-<instruction>                  (3)
+- text                         (3)
 <start text>                   (4)
-<action if condition>          (5)
+action if condition            (5)
 ```
 
 1) Executes a named action that the program declared or loaded. Several of them may share one tag: `<reject and finish_hook>`.
 2) Executes the [process](processes.md) that has that name and that the program loaded.
-3) The agent does what the tag says, such as `<delete the attempts file>`.
+3) An instruction written out as text. The agent does what the line says.
 4) Starts another agent, which carries out its own instructions.
-5) Any of the forms above, executed only when condition is true.
+5) Any of the forms above, executed only when condition is true: `<reject if the order has no items>`, `- call the waiter if the table is waiting`.
 
 ### Explanation
 
-A tag is an action unless it is one of the tags that hold content, which the pages of [programs](programs.md), [processes](processes.md) and [rules](rules.md) list, or a [declaration](declarations.md), or an [if](if.md) statement.
+A tag is for what the program already knows: a [keyword](keywords.md) of the language, or a name that the program declared or loaded. An instruction that is only text is a line that begins with a dash.
 
 A [load](load.md) statement makes a named action or a process a word of the program. From that line on, a tag that begins with the name executes it, and nothing is written in front of the name.
 
@@ -28,7 +28,7 @@ An action belongs to the tag it is indented under, and is executed when the bloc
 
 One instruction, or a few short ones separated by commas, may share one action. Several instructions are written as several actions.
 
-A line that begins with a dash is never an action. It is an item of the content of a tag. See [tags](tags.md).
+A dash line under a tag that holds content, such as `<Process Rules>` or `<rule>`, is an item of that content and is never executed. See [tags](tags.md).
 
 ### Named actions
 
@@ -39,8 +39,8 @@ A named action is a declaration that gives a name to something the agent does.
   text
 
 <define name>           (2)
-  <action>
-  <action>
+  action
+  action
 ```
 
 1) The name stands for what text tells the agent to do.
@@ -58,8 +58,9 @@ Named actions that several programs share are kept in one file, and each program
 
 ```
 <if the order has no items>
-  <delete the attempts file if it exists>
-  <reject, tell the waiter the reason>
+  - delete the attempts file if it exists
+  <reject>
+  - tell the waiter the reason
 <start a reviewer agent>
 <check_stock>
 
@@ -67,8 +68,8 @@ Named actions that several programs share are kept in one file, and each program
   the order is sent back to the waiter with the reason
 
 <define load_attempts>
-  <load the attempts file of the order if it exists>
-  <create the file with 0 if it doesn't exist>
+  - load the attempts file of the order if it exists
+  - create the file with 0 if it doesn't exist
 
 attempts = load_attempts       # executes the two actions
 ```
