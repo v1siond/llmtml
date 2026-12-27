@@ -22,7 +22,7 @@ action if condition            (5)
 
 We use a tag for what the program already knows: a [keyword](keywords.md) of the language, or a name that the program declared or loaded. When an instruction is only text, we write it on a line that begins with a dash.
 
-When we introduce a named action or a process with a [load](load.md) statement, it becomes a word of the program. From that line on, we execute it with a tag that begins with its name. We write nothing in front of the name.
+When we introduce a named action or a process with a [load](load.md) statement, it becomes a word of the program. From that line on, the agent executes it when a tag begins with its name, and we write nothing in front of the name.
 
 An action belongs to the tag we indent it under, so the agent executes it when it executes the block of that tag. When an action has no tag above it, it belongs to the program.
 

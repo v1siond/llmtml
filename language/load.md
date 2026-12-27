@@ -24,7 +24,7 @@ With a load statement we introduce concepts, named actions or a process that we 
 
 1) Introduces the concepts or named actions that we list, and only those.
 2) Introduces the process that has that name.
-3) Introduces one name as a thing of that kind. The concept of the name holds only what changes from one thing of the kind to another, such as a path or a command. The concept of the kind says how we use it.
+3) Introduces one name as a thing of that kind. The concept of the name holds only what changes from one thing of the kind to another, such as a path or a command. The concept of the kind says how the agent uses it.
 
 We write a load statement above the first line that uses one of its names.
 
