@@ -1,6 +1,6 @@
 # Keywords
 
-This is a list of the reserved keywords of llmtml. Since they are used by the language, a name must begin with another word.
+These are the reserved keywords of llmtml. The language uses them, so we must begin a name with another word.
 
 | | | |
 |---|---|---|
@@ -12,7 +12,7 @@ This is a list of the reserved keywords of llmtml. Since they are used by the la
 | [`exception`](rules.md) (1) | [`return`](proposed.md) (2) | |
 
 - (1) reserved only inside the construct it belongs to.
-- (2) proposed, used by no program yet.
+- (2) proposed, no program uses it yet.
 
 A keyword is the first word of a tag. `if`, `else` and `else if` are keywords at any position inside a tag or a dash line.
 
