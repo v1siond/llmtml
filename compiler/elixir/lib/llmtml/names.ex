@@ -126,16 +126,42 @@ defmodule Llmtml.Names do
       known ->
         own = names.own[program.path]
         around = names |> inherited(program, [source.path | seen]) |> Map.merge(brought(names, own))
-        Scope.merge(known, around |> Map.merge(variables(program)) |> Map.merge(own))
+        Scope.merge(known, around |> Map.merge(variables(names, program, [source.path])) |> Map.merge(own))
     end
   end
 
   defp loads?(names, program, source),
     do: Enum.any?(names.own[program.path], &match?({_, %Source{path: path}} when path == source.path, &1))
 
-  defp variables(source) do
-    lines = source.nodes ++ Enum.flat_map(Source.content(source, :process), & &1.children)
-    for {name, _value} <- Enum.map(lines, &Reader.assignment/1), into: %{}, do: {Node.key(name), {:variable, name}}
+  # What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all of it.
+  defp variables(names, source, seen) do
+    loaded = for {_key, meaning} <- Enum.sort_by(names.own[source.path], &elem(&1, 0)), do: meaning
+    set = Enum.map(loaded, &set_by(&1, names, [source.path | seen]))
+    Enum.reduce(set ++ [assigned(source.nodes)], %{}, &Map.merge(&2, &1))
+  end
+
+  defp set_by(%Source{path: path} = process, names, seen),
+    do: if(path in seen, do: %{}, else: variables(names, process, seen))
+
+  defp set_by(%Definition{node: node}, _names, _seen), do: assigned([node])
+  defp set_by(_meaning, _names, _seen), do: %{}
+
+  defp assigned(nodes) do
+    for node <- Enum.flat_map(nodes, &carried_out/1), {name, _value} <- [Reader.assignment(node)], into: %{} do
+      {Node.key(name), {:variable, name}}
+    end
+  end
+
+  # A plain line under a dash or a definition is text, so it sets nothing.
+  defp carried_out(%{type: :plain} = node), do: [node]
+
+  defp carried_out(node) do
+    block =
+      if node.type == :tag and Node.keyword(node) != "define",
+        do: node.children,
+        else: Enum.reject(node.children, &(&1.type == :plain))
+
+    if Node.content(node) in [nil, :process], do: Enum.flat_map(block, &carried_out/1), else: []
   end
 
   @doc "Every definition of the files that only define names, for a text that names what its program loads."

@@ -10,8 +10,10 @@ defmodule Llmtml.Source do
 
   @doc "The name the file gives itself, or its file name."
   def title(source) do
-    names = for node <- content(source, :name), entry <- Reader.entries(node), do: entry.text
-    if names == [], do: file_name(source), else: Enum.join(names, " ")
+    names =
+      for node <- content(source, :name), entry <- Reader.entries(node), do: Enum.join([entry.text | entry.items], " ")
+
+    if names == [], do: file_name(source), else: names |> Enum.join(" ") |> String.trim(" ")
   end
 
   def file_name(source), do: source.path |> Path.basename() |> Path.rootname()

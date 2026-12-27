@@ -1,0 +1,7 @@
+<Process Name>
+  - Count Plates
+<process>
+  - wait for the waiter
+    <if the waiter is back>
+      plates = 12
+  - write <plates> in the book

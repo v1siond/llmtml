@@ -1,3 +1,4 @@
+accent.llmtml:1: there is text after the tag, write the instruction as a line that begins with a dash
 after.llmtml:1: there is text after the tag, write the instruction as a line that begins with a dash
 block.llmtml:1: a tag is not closed on its line
 closing.llmtml:3: a tag has no closing tag, its block ends with its indentation
