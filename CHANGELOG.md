@@ -1,8 +1,8 @@
 # Changelog
 
-This page lists the changes of every version of the llmtml language and of this reference. The version of the reference is kept in the file `VERSION`.
+On this page we list the changes of every version of the llmtml language and of this reference. We keep the version of the reference in the file `VERSION`.
 
-The syntax highlight for VS Code in `vscode/` has a version of its own, which is kept in `vscode/package.json`.
+The syntax highlight for VS Code in `vscode/` has its own version. We keep it in `vscode/package.json`.
 
 ## 0.5.0 (2026-12-25)
 
@@ -13,12 +13,12 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 
 ### Changed
 
-- A named action or a process that the program loaded is executed by a tag that begins with its name: `<reject and finish_hook>`, `<check_stock>`. `run` is no longer written.
-- An instruction written out as text is a line that begins with a dash: `- delete the attempts file`. A tag is only for a keyword or a loaded name.
-- Every line of text begins with a dash: the name and the description of a program, the text of a definition, an item of a rule, and an instruction written out as text. Only a value, such as a path or a list, is written without one.
-- In a process file, `<Process Rules>` is written above the load statements.
-- A condition is read before anything else on its line: the agent answers everything from `if` to the end of the line first, and carries out the part before `if` only when the answer is true.
-- A loaded name is replaced by what its file defines, wherever the name is written in the program.
+- To execute a named action or a process that the program loaded, we write a tag that begins with its name: `<reject and finish_hook>`, `<check_stock>`. We don't write `run` anymore.
+- We write an instruction as text on a line that begins with a dash: `- delete the attempts file`. We use a tag only for a keyword or a loaded name.
+- We begin every line of text with a dash: the name and the description of a program, the text of a definition, an item of a rule, and an instruction written out as text. Only a value, such as a path or a list, goes without one.
+- In a process file, we write `<Process Rules>` above the load statements.
+- The agent reads the condition before anything else on its line: it answers everything from `if` to the end of the line first, and carries out the part before `if` only when the answer is true.
+- The agent replaces a loaded name with what its file defines, wherever we write the name in the program.
 
 ## 0.4.1 (2026-12-25)
 
@@ -44,9 +44,9 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 
 ### Changed
 
-- A load statement is written in one line, with its names before the file: `<load name, name as new_name from file>`.
-- The name of a concept or of a named action is written with underscores.
-- The file of definitions is split into a file of concepts and a file of named actions.
+- We write a load statement in one line, with its names before the file: `<load name, name as new_name from file>`.
+- We write the name of a concept or of a named action with underscores.
+- We split the file of definitions into a file of concepts and a file of named actions.
 
 ## 0.3.0 (2026-12-24)
 
@@ -57,15 +57,15 @@ The syntax highlight for VS Code in `vscode/` has a version of its own, which is
 
 ### Changed
 
-- This repository holds only the reference. Programs are kept in a repository of their own, which brings the reference in.
+- This repository holds only the reference. We keep the programs in their own repository, which brings the reference in.
 
 ## 0.2.0 (2026-12-24)
 
 ### Added
 
-- An action is written as a line that begins with a dash.
-- An instruction and its condition are written in one tag: `<instruction if condition>`.
-- A value is written in one line or as a named block.
+- We write an action as a line that begins with a dash.
+- We write an instruction and its condition in one tag: `<instruction if condition>`.
+- We write a value in one line or as a named block.
 - Syntax highlight for VS Code.
 - The named actions `create_report_file`, `accept`, `reject` and `finish_hook`.
 
