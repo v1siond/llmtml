@@ -1,9 +1,9 @@
 // Resolves every load statement of the folder before anything is translated.
 import { dirname } from 'node:path'
 import type { Folder } from './folder.ts'
-import { byBytes, key, LlmtmlError, walk } from './nodes.ts'
+import { byBytes, content, key, keyword, LlmtmlError, walk } from './nodes.ts'
 import type { Meaning, NameTable, Node, Source } from './nodes.ts'
-import { assignment, contentOf, fileName, isProcess, loadParts, onlyDefines, title } from './reader.ts'
+import { assignment, fileName, isProcess, loadParts, onlyDefines, title } from './reader.ts'
 import { isSame, merge, place } from './scope.ts'
 
 /** `own` holds every name a file defines or loads, by file. */
@@ -105,8 +105,19 @@ export class Names {
     return programs.reduce((names: NameTable, program) => {
       const own = this.ownOf(program.path)
       const around = this.inherited(program, [source.path, ...seen])
-      return merge(names, new Map([...around, ...this.#brought(own), ...variables(program), ...own]))
+      return merge(names, new Map([...around, ...this.#brought(own), ...this.#variables(program, [source.path]), ...own]))
     }, new Map())
+  }
+
+  /** What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all of it. */
+  #variables(source: Source, seen: string[]): NameTable {
+    const loaded = [...this.ownOf(source.path)].sort(([one], [other]) => byBytes(one, other)).map(([, meaning]) => meaning)
+    const set = loaded.flatMap((meaning) => {
+      if (meaning.is === 'definition') return [...assigned([meaning.node])]
+      const isNew = meaning.is === 'source' && !seen.includes(meaning.path)
+      return isNew ? [...this.#variables(meaning, [source.path, ...seen])] : []
+    })
+    return new Map([...set, ...assigned(source.nodes)])
   }
 
   /** Every definition of the files that only define names, for a text that names what its program loads. */
@@ -118,8 +129,15 @@ export class Names {
 /** The names a file defines itself. They hold in the whole file. */
 export const defined = (source: Source): NameTable => new Map(source.definitions.map((one) => [key(one.name), one]))
 
-function variables(source: Source): NameTable {
-  const lines = [...source.nodes, ...contentOf(source, 'process').flatMap((node) => node.children)]
-  const names = lines.flatMap((line) => assignment(line)?.[0] ?? [])
+function assigned(nodes: Node[]): NameTable {
+  const names = nodes.flatMap(carriedOut).flatMap((line) => assignment(line)?.[0] ?? [])
   return new Map(names.map((name) => [key(name), { is: 'variable', name }]))
+}
+
+/** The plain lines that can set a value. A plain line under a dash or a definition is text, so it sets nothing. */
+function carriedOut(node: Node): Node[] {
+  if (node.type === 'plain') return [node]
+  if (![undefined, 'process'].includes(content(node))) return []
+  const isBlock = node.type === 'tag' && keyword(node) !== 'define'
+  return node.children.filter((child) => isBlock || child.type !== 'plain').flatMap(carriedOut)
 }

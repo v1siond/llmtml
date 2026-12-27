@@ -184,7 +184,7 @@ export const statements = (nodes: Node[]): Entry[] =>
 export function splitCondition(text: string): [string, string] {
   const found = IF.exec(maskQuoted(text))
   if (!found) return [trim(text), '']
-  return [trim(text.slice(0, found.index)), trim(trim(text.slice(found.index + 2)).replace(/\?+$/, ''))]
+  return [trim(text.slice(0, found.index)), trim(text.slice(found.index + 2)).replace(/[ ?:]+$/, '')]
 }
 
 /** The text with everything in quotes or backticks covered, at the same positions. */
@@ -238,7 +238,7 @@ export const isProcess = (source: Source): boolean => contentOf(source, 'process
 
 /** The name the file gives itself, or its file name. */
 export const title = (source: Source): string =>
-  contentOf(source, 'name').flatMap(entries).map((line) => line.text).join(' ') || fileName(source)
+  trim(contentOf(source, 'name').flatMap(entries).flatMap((line) => [line.text, ...line.items]).join(' ')) || fileName(source)
 
 export const fileName = (source: Source): string => source.path.replace(/^.*\//s, '').replace(/\.[^.]*$/, '')
 

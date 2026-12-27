@@ -64,18 +64,30 @@ export class Folder {
    * `--path`, and without one `<word>_folder_path` is the folder `<word>`. What isn't in that folder is looked up
    * from the source folder. */
   find(written: string): string | undefined {
-    const path = written.replace(/^\/+|\/+$/g, '')
+    const path = clean(written)
     const [first, ...others] = path.split('/')
     const rest = others.join('/')
     const named = this.triggerPaths.get(first) ?? /^(.+)_folder_path$/s.exec(first)?.[1]
     const isGiven = named !== undefined && !this.#exists(first)
-    const choices = isGiven ? [join(named, rest), rest] : [path]
+    const choices = isGiven ? [clean(`${named}/${rest}`), rest] : [path]
     return choices.find((choice) => choice !== '' && this.#exists(choice))
   }
 
+  /** A path that leads out of the source folder names nothing in it. */
   #exists(path: string): boolean {
-    return existsSync(join(this.root, path))
+    return !path.startsWith('..') && existsSync(join(this.root, path))
   }
+}
+
+/** The path without empty parts, `.` and `..`. We do it ourselves, because each language cleans a path in its own way. */
+function clean(path: string): string {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    const goesUp = part === '..' && parts.length > 0 && parts.at(-1) !== '..'
+    if (goesUp) parts.pop()
+    if (!goesUp && part !== '' && part !== '.') parts.push(part)
+  }
+  return parts.join('/')
 }
 
 /** The text of a file without its byte order mark, or nothing when it is not UTF-8. */

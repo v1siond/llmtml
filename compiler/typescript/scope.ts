@@ -2,23 +2,21 @@
 import { byBytes, key } from './nodes.ts'
 import type { Conflict, Meaning, NameTable } from './nodes.ts'
 
-/** `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what the
- * block has set. `inside` lists the definitions and processes the text is written in, the closest one first. In a
+/** `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what has
+ * been set so far. `inside` lists the definitions and processes the text is written in, the closest one first. In a
  * scope with `onlyAsWritten`, a name is found only in brackets or with an underscore. */
 export class Scope {
   names: NameTable
   outer?: Scope
   inside: Meaning[]
-  brought: NameTable
-  variables: NameTable
+  brought: NameTable = new Map()
+  variables: NameTable = new Map()
   onlyAsWritten = false
 
-  constructor(names: NameTable, outer?: Scope, inside: Meaning[] = [], brought: NameTable = new Map(), variables: NameTable = new Map()) {
+  constructor(names: NameTable, outer?: Scope, inside: Meaning[] = []) {
     this.names = names
     this.outer = outer
     this.inside = inside
-    this.brought = brought
-    this.variables = variables
   }
 
   /** The scope of a text that is written in another place and used here. */
@@ -26,9 +24,10 @@ export class Scope {
     return new Scope(new Map(names), this, [meaning, ...this.inside])
   }
 
-  /** A name that is loaded in a block stays to the end of the file, a variable doesn't. */
-  block(): Scope {
-    return new Scope(this.names, this.outer, this.inside, this.brought, new Map(this.variables))
+  /** Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
+   * that the file has itself keeps its meaning. */
+  leave(inner: Scope): void {
+    for (const [name, one] of inner.variables) if (!this.names.has(name)) this.variables.set(name, one)
   }
 
   load(names: NameTable, brought: NameTable): void {

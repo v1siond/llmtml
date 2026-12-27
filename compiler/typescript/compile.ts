@@ -22,12 +22,18 @@ function run(args: string[]): string {
   const names = new Names(folder)
   stopOn(names.errors)
   const files = translate(folder, names)
-  for (const [path, text] of files) {
-    const target = join(output, path)
+  files.forEach(([path, text]) => write(output, path, text))
+  return printed(files.length, folder.leftOut)
+}
+
+function write(output: string, path: string, text: string): void {
+  const target = join(output, path)
+  try {
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, text)
+  } catch {
+    throw new Stop(`${path} can't be written in ${output}`)
   }
-  return printed(files.length, folder.leftOut)
 }
 
 function readArguments(args: string[]): { source: string; output: string; triggerPaths: Map<string, string> } {

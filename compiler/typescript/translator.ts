@@ -132,7 +132,7 @@ export class Translator {
     const words = condition ? [`if ${this.#wording.condition(condition, node, scope, notes)}`] : []
     const opening = [...(otherwise === undefined ? [] : ['otherwise']), ...words].join(', ')
     const steps = head ? this.#head(head, line, scope) : []
-    const block = this.#steps(statements(line.children), scope.block())
+    const block = this.#steps(statements(line.children), scope)
     if (!steps.length && !(block.length && opening)) {
       throw new LlmtmlError(node, 'nothing is carried out here, write the instruction before if or under the tag')
     }
@@ -150,7 +150,7 @@ export class Translator {
     const parts = head.split(AND)
     const meanings = parts.map((part) => scope.find(part))
     if (meanings.every((meaning) => meaning && meaning.is !== 'variable')) {
-      return parts.flatMap((part) => this.#carryOut(known(part, node, scope), node, scope))
+      return parts.map((part) => known(part, node, scope)).flatMap((meaning) => this.#carryOut(meaning, node, scope))
     }
     if (isTag && parts.every((part) => /^[\p{L}\p{N}_\-]+$/u.test(part))) {
       parts.forEach((part) => known(part, node, scope))
@@ -166,9 +166,9 @@ export class Translator {
 
   /** `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it. */
   #processWithWords(process: Source, words: string, node: Node, scope: Scope): Step {
-    const [step] = this.#carryOut(process, node, scope)
     const notes: Line[] = []
     const text = this.#wording.phrase(words, node, scope, notes)
+    const [step] = this.#carryOut(process, node, scope)
     const opening = `carry out ${title(process)}`
     return { ...step, text: `${opening} ${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }
   }
@@ -189,7 +189,10 @@ export class Translator {
     if (scope.isInside(meaning)) throw new LlmtmlError(node, `${node.text} carries itself out without end`)
     if (meaning.is === 'source') return [this.#processStep(meaning, scope)]
     if (meaning.is === 'definition' && !isValue(meaning)) {
-      return this.#steps(meaning.entries, scope.enter(meaning, this.#names.ownOf(meaning.node.path)))
+      const inner = scope.enter(meaning, this.#names.ownOf(meaning.node.path))
+      const steps = this.#steps(meaning.entries, inner)
+      scope.leave(inner)
+      return steps
     }
     const notes: Line[] = []
     return [{ text: this.#wording.meaning(meaning, node, scope, notes, true), notes, steps: [] }]
@@ -200,6 +203,7 @@ export class Translator {
     const inner = scope.enter(process, defined(process))
     const step: Step = { text: `carry out ${title(process)}`, notes: [], steps: [] }
     process.nodes.forEach((node) => this.#addPart(content(node), node, process, step, inner))
+    scope.leave(inner)
     return step
   }
 
