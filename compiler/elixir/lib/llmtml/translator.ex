@@ -62,7 +62,7 @@ defmodule Llmtml.Translator do
   # a program
 
   defp program(source, names) do
-    scope = %Scope{names: Names.defined(source), outer: %Scope{names: Names.inherited(names, source)}}
+    scope = %Scope{names: Names.defined(source), inside: [source], outer: %Scope{names: Names.inherited(names, source)}}
 
     {blocks, _scope} =
       source.nodes
@@ -143,10 +143,10 @@ defmodule Llmtml.Translator do
   defp line(_keyword, entry, scope, after_if, names) do
     other = Regex.run(~r/^#{@else_word}(?![\p{L}\p{N}_-]) *(.*)$/u, entry.text, capture: :all_but_first)
 
-    if other && entry.node.type != :plain && not after_if,
+    if other && entry.node.type not in [:plain, :set] && not after_if,
       do: raise(Error, {entry.node, "else has no if above it"})
 
-    statement_line(other && entry.node.type != :plain && hd(other), entry, scope, names)
+    statement_line(other && entry.node.type not in [:plain, :set] && hd(other), entry, scope, names)
   end
 
   defp statement_line(otherwise, entry, scope, names) do
@@ -158,7 +158,7 @@ defmodule Llmtml.Translator do
   defp load(scope, loads, brought),
     do: %{scope | names: Map.merge(scope.names, loads), brought: Scope.merge(scope.brought, brought)}
 
-  defp statement(%{node: %{type: :plain} = node}, _otherwise, scope, names),
+  defp statement(%{node: %{type: type} = node}, _otherwise, scope, names) when type in [:plain, :set],
     do: assignment(Reader.assignment(node), node, scope, names)
 
   defp statement(%{node: node} = entry, otherwise, scope, names) do

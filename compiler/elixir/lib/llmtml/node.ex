@@ -1,7 +1,7 @@
 defmodule Llmtml.Node do
   @moduledoc """
   One line of a file, with the lines indented under it. `text` leaves out the brackets of a tag and the dash of
-  a line of text.
+  a line of text. A `:set` line sets a value inside an action.
   """
   defstruct [:path, :line, :type, :text, children: []]
 
