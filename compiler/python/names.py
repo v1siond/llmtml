@@ -97,19 +97,21 @@ class Names:
             if not any(isinstance(meaning, Source) and meaning.path == source.path for meaning in own.values()):
                 continue
             around = self.inherited(program, (source.path, *seen))
-            names = merge(names, {**around, **self._brought(own), **self._variables(program, (source.path,)), **own})
+            names = merge(names, {**around, **self._brought(own), **self._variables(program, source), **own})
         return names
 
-    def _variables(self, source: Source, seen: Tuple[str, ...]) -> Dict[str, Meaning]:
-        """What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all
-        of it."""
-        found: Dict[str, Meaning] = {}
-        for _, meaning in sorted(self.own[source.path].items(), key=lambda item: item[0]):
-            if isinstance(meaning, Source) and meaning.path not in seen:
-                found.update(self._variables(meaning, (source.path, *seen)))
-            if isinstance(meaning, Definition):
-                found.update(assigned([meaning.node]))
-        return {**found, **assigned(source.nodes)}
+    def _variables(self, program: Source, process: Source) -> Dict[str, Meaning]:
+        """What a program sets, itself or in the files it loads from. We can't know the order from here, so a process
+        knows all of it."""
+        reached, following = {process.path}, [program.path]
+        while following:
+            path = following.pop()
+            reached.add(path)
+            meanings = self.own.get(path, {}).values()
+            following += {written_in(one) for one in meanings} - reached
+        others = sorted(reached - {process.path, program.path})
+        sources = [*map(self.folder.source, others), program]
+        return {name: one for source in sources for name, one in assigned(source.nodes).items()}
 
     def all_definitions(self) -> Dict[str, Meaning]:
         """Every definition of the files that only define names, for a text that names what its program loads."""
@@ -124,6 +126,10 @@ def defined(source: Source) -> Dict[str, Meaning]:
     return {key(one.name): one for one in source.definitions}
 
 
+def written_in(meaning: Meaning) -> str:
+    return meaning.path if isinstance(meaning, Source) else meaning.node.path
+
+
 def assigned(nodes: List[Node]) -> Dict[str, Meaning]:
     lines = [assignment(line) for node in nodes for line in carried_out(node)]
     return {key(found[0]): Variable(found[0]) for found in lines if found}
@@ -131,7 +137,7 @@ def assigned(nodes: List[Node]) -> Dict[str, Meaning]:
 
 def carried_out(node: Node) -> List[Node]:
     """The plain lines that can set a value. A plain line under a dash or a definition is text, so it sets nothing."""
-    if node.type == "plain":
+    if node.type in ("plain", "set"):
         return [node]
     if content(node) not in (None, "process"):
         return []

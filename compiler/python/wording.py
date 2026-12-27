@@ -57,7 +57,7 @@ class Wording:
         if not brackets and is_plain_word(meaning, written, scope):
             return match.group()
         if isinstance(meaning, Variable):
-            return apart(match, f"the value of {meaning.name}")
+            return after_determiner(found.get("determiner"), apart(match, f"the value of {meaning.name}"), False)
         after = match.string[match.end():]
         ends = ends and bool(re.fullmatch(r"[ .!?]*", after))
         words = self.meaning(meaning, node, scope, notes, ends)
@@ -161,12 +161,12 @@ def known(name: str, node: Node, scope: Scope) -> Meaning:
 
 
 def is_plain_word(meaning: Meaning, written: str, scope: Scope) -> bool:
-    """A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may use
-    its own name as an ordinary word."""
-    if not isinstance(meaning, Definition):
-        return isinstance(meaning, Variable)
+    """A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or a
+    process may use its own name as an ordinary word."""
+    if isinstance(meaning, Variable):
+        return True
     is_own = bool(scope.inside) and is_same(scope.inside[0], meaning)
-    return is_own or (is_placeholder(meaning) and "_" not in written)
+    return is_own or (isinstance(meaning, Definition) and is_placeholder(meaning) and "_" not in written)
 
 
 def in_path(match, scope: Scope) -> bool:
@@ -179,10 +179,8 @@ def in_path(match, scope: Scope) -> bool:
 
 def apart(match, words: str) -> str:
     """Keeps a value apart from the letters it is written against, as in <attempts>-file."""
-    determiner = f"{match.group('determiner')} " if match.groupdict().get("determiner") else ""
-    before = match.string[:match.start()] + determiner
-    is_joined = re.search(r"[\w/-]$", before) or re.match(r"[\w/-]", match.string[match.end():])
-    return determiner + (f"({words})" if is_joined else words)
+    is_joined_before = not match.groupdict().get("determiner") and re.search(r"[\w/-]$", match.string[:match.start()])
+    return f"({words})" if is_joined_before or re.match(r"[\w/-]", match.string[match.end():]) else words
 
 
 def is_noted(notes: List[Line], meaning: Definition) -> bool:

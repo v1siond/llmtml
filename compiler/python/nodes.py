@@ -21,7 +21,7 @@ CONTENT = {
 @dataclass
 class Node:
     """One line of a file, with the lines indented under it. `text` leaves out the brackets of a tag and the dash
-    of a line of text."""
+    of a line of text. A `set` line sets a value inside an action."""
     path: str
     line: int
     type: str

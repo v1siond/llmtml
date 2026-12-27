@@ -60,7 +60,7 @@ class Translator:
     # a program
 
     def _program(self, source: Source) -> List[str]:
-        scope = Scope(defined(source), Scope(self._names.inherited(source)))
+        scope = Scope(defined(source), Scope(self._names.inherited(source)), (source,))
         blocks: List[str] = []
         for _, group in groupby(source.nodes, lambda node: content(node) and node.line):
             blocks += self._section(list(group), source, scope)
@@ -109,7 +109,7 @@ class Translator:
             if loaded:
                 scope.load(*loaded)
                 continue
-            other = ELSE.fullmatch(line.text) if line.node.type != "plain" else None
+            other = ELSE.fullmatch(line.text) if line.node.type in ("dash", "tag") else None
             if other and not after_if:
                 raise LlmtmlError(line.node, "else has no if above it")
             found = self._statement(line, other.group(1) if other else None, scope)
@@ -119,7 +119,7 @@ class Translator:
 
     def _statement(self, line: Entry, otherwise: Optional[str], scope: Scope) -> List[Step]:
         node = line.node
-        if node.type == "plain":
+        if node.type in ("plain", "set"):
             return [self._assignment(node, scope)]
         check_statement(node)
         head, condition = split_condition(line.text if otherwise is None else otherwise)

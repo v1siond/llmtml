@@ -21,6 +21,8 @@ IF = re.compile(rf"(?<![\w-]){any_case('if')}(?![\w-])")
 def read(path: str, text: str) -> Source:
     nodes = tree([found for number, line in enumerate(lines(text), 1) for found in node_of(path, number, line)])
     for node in nodes:
+        find_values(node)
+    for node in nodes:
         check_content(node)
     return Source(path, nodes, definitions(nodes))
 
@@ -104,6 +106,27 @@ def with_lists(nodes: List[Node]) -> List[Node]:
             rest = [node, *rest[end + 1:]]
             found.pop()
     return found
+
+
+def find_values(node: Node) -> None:
+    """Finds the lines that set a value inside an action. An action is a definition with a dash or a tag, and in any
+    other definition such a line is text."""
+    if content(node) not in (None, "process"):
+        return
+    if node.type == "dash":
+        check_values(node)
+    is_action = keyword(node) == "define" and any(child.type != "plain" for child in node.children)
+    for child in node.children:
+        child.type = "set" if is_action and assignment(child) else child.type
+        find_values(child)
+
+
+def check_values(node: Node) -> None:
+    in_list = False
+    for line in with_plain_lines(node)[1:]:
+        in_list = line.text == "[" if line.text in ("[", "]") else in_list
+        if not in_list and re.match(rf"{LETTER}[\w-]* *=(?!=)", line.text):
+            raise LlmtmlError(line, "name = value sets nothing under a line with a dash, write it in the column of that dash")
 
 
 def definitions(nodes: List[Node]) -> List[Definition]:
@@ -207,7 +230,7 @@ def load_item(text: str) -> Tuple[str, Optional[str]]:
 
 def assignment(node: Node) -> Optional[Tuple[str, str]]:
     """The name and the value of `name = value`."""
-    parts = re.fullmatch(rf"({LETTER}[\w -]*?) *=(?!=) *(.*)", node.text) if node.type == "plain" else None
+    parts = re.fullmatch(rf"({LETTER}[\w -]*?) *=(?!=) *(.*)", node.text) if node.type in ("plain", "set") else None
     return (parts.group(1), parts.group(2)) if parts else None
 
 
@@ -234,9 +257,9 @@ def list_items(one: Definition) -> List[str]:
 
 
 def has_statements(one: Definition) -> bool:
-    """Says whether it holds statements of its own: a tag, or a condition with a block under it. They don't fit
+    """Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit
     inside a sentence, so such a definition is only carried out."""
-    return any(e.node.type == "tag" or (e.children and split_condition(e.text)[1]) for e in one.entries)
+    return any(e.node.type in ("tag", "set") or (e.children and split_condition(e.text)[1]) for e in one.entries)
 
 
 # files
