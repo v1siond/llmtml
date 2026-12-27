@@ -22,12 +22,12 @@ defmodule Llmtml.Definition do
   end
 
   @doc """
-  Says whether it holds statements of its own: a tag, or a condition with a block under it. They don't fit inside
-  a sentence, so such a definition is only carried out.
+  Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit
+  inside a sentence, so such a definition is only carried out.
   """
   def statements?(%{entries: entries}), do: Enum.any?(entries, &statement?/1)
 
-  defp statement?(%{node: %{type: :tag}}), do: true
+  defp statement?(%{node: %{type: type}}) when type in [:tag, :set], do: true
   defp statement?(%{children: []}), do: false
   defp statement?(entry), do: entry.text |> Reader.split_condition() |> elem(1) != ""
 

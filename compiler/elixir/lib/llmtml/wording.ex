@@ -109,7 +109,8 @@ defmodule Llmtml.Wording do
       else: replace_name(meaning, match, notes, context)
   end
 
-  defp replace_name({:variable, name}, match, notes, _context), do: {apart(match, "the value of #{name}"), notes}
+  defp replace_name({:variable, name}, match, notes, _context),
+    do: {after_determiner(match.determiner, apart(match, "the value of #{name}"), false), notes}
 
   defp replace_name(meaning, match, notes, context) do
     ends = context.ends and match.after =~ ~r/^[ .!?]*$/
@@ -121,16 +122,17 @@ defmodule Llmtml.Wording do
   defp value?(%Definition{} = definition), do: Definition.value?(definition)
   defp value?(_process), do: false
 
-  # A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may
-  # use its own name as an ordinary word.
+  # A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or
+  # a process may use its own name as an ordinary word.
   defp plain_word?({:variable, _name}, _written, _scope), do: true
 
   defp plain_word?(%Definition{} = meaning, written, scope) do
-    own = Enum.any?(Enum.take(scope.inside, 1), &Scope.same?(&1, meaning))
-    own or (Definition.placeholder?(meaning) and not String.contains?(written, "_"))
+    own?(meaning, scope) or (Definition.placeholder?(meaning) and not String.contains?(written, "_"))
   end
 
-  defp plain_word?(_process, _written, _scope), do: false
+  defp plain_word?(meaning, _written, scope), do: own?(meaning, scope)
+
+  defp own?(meaning, scope), do: scope.inside |> Enum.take(1) |> Enum.any?(&Scope.same?(&1, meaning))
 
   # A word of a path is left alone. `accept/reject` is no path, because each side is a name.
   defp in_path?(match, scope) do
@@ -142,10 +144,8 @@ defmodule Llmtml.Wording do
 
   # Keeps a value apart from the letters it is written against, as in <attempts>-file.
   defp apart(match, text) do
-    determiner = if match.determiner, do: match.determiner <> " ", else: ""
-    written_before = match.before <> determiner
-    is_joined = written_before =~ ~r/[#{@letter}\/-]$/u or match.after =~ ~r/^[#{@letter}\/-]/u
-    determiner <> if is_joined, do: "(#{text})", else: text
+    is_joined_before = is_nil(match.determiner) and match.before =~ ~r/[#{@letter}\/-]$/u
+    if is_joined_before or match.after =~ ~r/^[#{@letter}\/-]/u, do: "(#{text})", else: text
   end
 
   @doc "The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes."

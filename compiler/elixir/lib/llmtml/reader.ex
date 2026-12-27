@@ -15,7 +15,7 @@ defmodule Llmtml.Reader do
   @as Node.any_case("as")
 
   def read(path, text) do
-    nodes = text |> lines() |> Enum.flat_map(&node(path, &1)) |> tree()
+    nodes = text |> lines() |> Enum.flat_map(&node(path, &1)) |> tree() |> Enum.map(&with_values/1)
     Enum.each(nodes, &check_content(Node.content(&1), &1))
     %Source{path: path, nodes: nodes, definitions: definitions(nodes)}
   end
@@ -103,6 +103,36 @@ defmodule Llmtml.Reader do
   defp blocks([{indent, node} | rest]) do
     {block, others} = Enum.split_while(rest, fn {deeper, _node} -> deeper > indent end)
     [%{node | children: tree(block)} | blocks(others)]
+  end
+
+  # Finds the lines that set a value inside an action. An action is a definition with a dash or a tag, and in any other
+  # definition such a line is text.
+  defp with_values(node) do
+    if Node.content(node) in [nil, :process],
+      do: %{node | children: node |> values() |> Enum.map(&with_values/1)},
+      else: node
+  end
+
+  defp values(%{type: :dash} = node) do
+    [_ | under] = with_plain_lines(node)
+    Enum.reduce(under, false, &check_value/2)
+    node.children
+  end
+
+  defp values(node) do
+    if Node.keyword(node) == "define" and Enum.any?(node.children, &(&1.type != :plain)),
+      do: Enum.map(node.children, &if(assignment(&1), do: %{&1 | type: :set}, else: &1)),
+      else: node.children
+  end
+
+  defp check_value(%{text: "["}, _in_list), do: true
+  defp check_value(%{text: "]"}, _in_list), do: false
+
+  defp check_value(node, in_list) do
+    if not in_list and node.text =~ ~r/^\p{L}[\p{L}\p{N}_-]* *=(?!=)/u,
+      do:
+        raise(Error, {node, "name = value sets nothing under a line with a dash, write it in the column of that dash"}),
+      else: in_list
   end
 
   defp definitions(nodes) do
@@ -243,7 +273,7 @@ defmodule Llmtml.Reader do
   end
 
   @doc "The name and the value of `name = value`, or nil."
-  def assignment(%{type: :plain, text: text}) do
+  def assignment(%{type: type, text: text}) when type in [:plain, :set] do
     with [_, name, value] <- Regex.run(~r/^(\p{L}[\p{L}\p{N}_ -]*?) *=(?!=) *(.*)$/u, text), do: {name, value}
   end
 
