@@ -22,11 +22,11 @@ statements
 
 ### Explanation
 
-The agent that receives the program is its runtime. It executes the statements in sequence, from the first line to the last.
+The agent that receives the program is its runtime, so it executes the statements in order, from the first line to the last.
 
-A program is handed to the agent by a trigger, such as a hook of the agent's tool. The trigger only hands over the text of the program and of the files that it loads.
+We hand a program to the agent with a trigger, such as a hook of the agent's tool. The trigger only hands over the text of the program and of the files that the program loads.
 
-When a statement cannot be executed, the program stops at that statement, and the agent reports the statement and the reason to whoever started the program.
+When the agent can't execute a statement, the program stops at that statement, and the agent reports the statement and the reason to whoever started the program.
 
 ### Example
 

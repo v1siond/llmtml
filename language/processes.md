@@ -1,6 +1,6 @@
 # Processes
 
-A process is a named sequence of statements that is kept in its own file, so that several programs can execute it.
+A process is a named sequence of statements. We keep it in its own file, so several programs can execute it.
 
 ### Syntax
 
@@ -18,13 +18,13 @@ load-statements              any number of load statements
 
 ### Explanation
 
-A program introduces a process with a [load](load.md) statement and executes it with a tag that begins with its name.
+We introduce a process in a program with a [load](load.md) statement. Then we write a tag that begins with its name, and the agent executes the process there.
 
 ```
 <name>
 ```
 
-The statements of the process are executed in sequence. Execution then continues after that tag, unless a statement of the process ended the program.
+The agent executes the statements of the process in order. Then it continues after that tag, unless a statement of the process ended the program.
 
 ### Example
 

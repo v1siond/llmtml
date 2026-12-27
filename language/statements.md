@@ -1,6 +1,6 @@
 # Statements
 
-Statements are the lines of an llmtml program that are executed in sequence. For example:
+Statements are the lines of an llmtml program that the agent executes in order. For example:
 
 ```
 <load accept, reject from shared/actions.md>       # load statement
@@ -10,7 +10,7 @@ attempts = 0                                       # declaration
 <accept>                                           # action
 ```
 
-llmtml includes the following types of statements:
+In llmtml we have these types of statements:
 
 - [actions](actions.md)
 - [if statements](if.md)
@@ -20,7 +20,7 @@ llmtml includes the following types of statements:
 
 ### Blocks
 
-A block groups a sequence of statements under a tag.
+We use a block to group a sequence of statements under a tag.
 
 ```
 <tag>
@@ -28,7 +28,7 @@ A block groups a sequence of statements under a tag.
   statement
 ```
 
-The statements of a block are indented deeper than their tag. The block ends at the first line that has the indentation of the tag, or less. There is no closing tag.
+We indent the statements of a block deeper than their tag. The block ends at the first line that has the same indentation as the tag, or less, so there is no closing tag.
 
 ### See also
 

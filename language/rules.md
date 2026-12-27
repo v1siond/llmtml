@@ -1,6 +1,6 @@
 # Rules
 
-A rule is a named set of instructions that an agent follows in every context, and it is kept in its own file. Only the rule itself says where it stops applying.
+A rule is a named set of instructions that an agent follows in every context, and we keep it in its own file. Only the rule itself says where it stops applying.
 
 ### Syntax
 
@@ -18,13 +18,13 @@ load-statements              the load of the rule concept, and of any other name
 
 ### Explanation
 
-A rule is read, and it is never executed as a sequence. Every instruction under `<rule>` holds at the same time, from the moment the agent reads the rule until its work ends.
+The agent reads a rule, and it never executes it as a sequence. Every instruction under `<rule>` holds at the same time, from the moment the agent reads the rule until its work ends.
 
-`rule` is a [global concept](../concepts.md). A rule file introduces it with a [load](load.md) statement.
+`rule` is a [global concept](../concepts.md). We introduce it in a rule file with a [load](load.md) statement.
 
-An instruction of a rule has no exception other than the ones the rule lists under `<exception>`. A program, a process or another rule can't add one.
+The only exceptions to an instruction of a rule are the ones we list in that rule under `<exception>`. A program, a process or another rule can't add one.
 
-A system builds its skills out of rules and [processes](processes.md): a rule says what holds at all times, and a process says which steps are executed, and in which order.
+We build the skills of a system out of rules and [processes](processes.md): a rule says what holds at all times, and a process says which steps the agent executes and in which order.
 
 ### Keywords
 
