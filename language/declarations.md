@@ -13,7 +13,7 @@ A declaration is one of the following:
 
 We must declare a name above the first line that uses it.
 
-A concept, a named action and a loaded name are visible from their line to the end of the file. A variable is visible from its line down, in its own block and in the blocks nested in it.
+A concept, a named action and a loaded name are visible from their line to the end of the file. A variable holds its value from its line down, for as long as the agent is using the program or the skill.
 
 When a program starts another agent, that agent doesn't see any of the variables of the program.
 

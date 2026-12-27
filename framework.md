@@ -38,7 +38,7 @@ Below is an example program written in llmtml. It runs a hook that validates the
 <define report_message>
   - a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
-  - Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  - Situational and context dependent variable, at a high level a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
   [
     Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
     Skip 1 if we're performing 2,
@@ -49,7 +49,7 @@ Below is an example program written in llmtml. It runs a hook that validates the
 
 
 <define ai_slop>
-  - text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
+  - text that uses writing patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define mandatory_skills>
   - processes and skills configured to load by all agents in addition to the skills assigned to the agent by the manager and/or skills.
   - For example, if an agent was assigned an animation task, it'll have skills like animation, draw-character, in addition to communication, in-your-own-words and any other skill assigned by managers and the claude config.
@@ -90,11 +90,11 @@ Below is an example program written in llmtml. It runs a hook that validates the
 ```
 # llmtml/concepts.md
 <define rule>
-  - A non negotiable instruction that must be followed in any context. Only the rule defines it's limitations
+  - A non negotiable instruction that must be followed in any context. Only the rule defines its limitations
 <define report_message>
   - a message that explains or describes relevant progress towards a relevant milestone in a given task, usually submitted to other agents in the chain
 <define good_reason_to_skip_process_steps>
-  - Situational and context dependant variable, at a highlevel a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
+  - Situational and context dependent variable, at a high level a good reason to skip step usually occurs when process is asking you to perform steps you already performed, and there's no action to take related to previous steps. For example, imagine a task where first step is to create a plan and second step is execute it and final step is to send to review until finish, examples of good reasons include:
   [
     Skip step 1 if plan is ready for execution, which mean, doesn't need edits and it has been accepted,
     Skip 1 if we're performing 2,
@@ -107,13 +107,13 @@ Below is an example program written in llmtml. It runs a hook that validates the
 <define reviewer>
   - an agent that was assigned to perform or work on a review task
 <define director>
-  - a manager like agent that is specifically focused in art related tasks, like animation, writting, sound engineering.
+  - a manager like agent that is specifically focused in art related tasks, like animation, writing, sound engineering.
 <define expert_skill>
    - A skill that is specifically trained to perform better in specific repositories, folders or context
 <define complex_task>
    - a task that takes more than one agent or more than one kind of work to finish, for example a feature built end to end, a bug that spans many files or a whole system.
 <define ai_slop>
-  - text that uses writting patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
+  - text that uses writing patterns commonly associated with AI/LLMs. By default, it means that a given text received a score of < 90 from the reviewer
 <define path>
   - {path}
 <define task>
@@ -126,7 +126,7 @@ Below is an example program written in llmtml. It runs a hook that validates the
 
 # llmtml/actions.md
 <define break_process>
-  - Do not execute any of the instruction below this point, report and exit.
+  - Do not execute any of the instructions below this point, report and exit.
 <define create_report_file>
   - write the report into the file pass-<task> inside <path>. The next time the agent sends, the hook sends the report from that file.
 <define accept>
@@ -151,7 +151,7 @@ Below is an example program written in llmtml. It runs a hook that validates the
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <Process Rules>
-  - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
+  - All questions, validations and writing actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
 <load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
 <load mandatory_skills from shared_folder_path/concepts.md>
