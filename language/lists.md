@@ -21,7 +21,7 @@ name = [item,item,item]               (1)
 
 ### Explanation
 
-Items keep the order in which they were written or appended. A statement that names the list applies to every item of it.
+The items keep the order in which we wrote or appended them. When a statement names the list, it applies to every item of it.
 
 ### Keywords
 

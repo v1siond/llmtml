@@ -1,6 +1,6 @@
 # Declarations
 
-Declarations are how names are introduced into an llmtml program.
+We use declarations to introduce names into an llmtml program.
 
 A declaration is one of the following:
 
@@ -11,11 +11,11 @@ A declaration is one of the following:
 
 ### Explanation
 
-A name must be declared above the first line that uses it.
+We must declare a name above the first line that uses it.
 
 A concept, a named action and a loaded name are visible from their line to the end of the file. A variable is visible from its line down, in its own block and in the blocks nested in it.
 
-An agent that a program starts sees none of the variables of that program.
+When a program starts another agent, that agent doesn't see any of the variables of the program.
 
 ### Example
 
