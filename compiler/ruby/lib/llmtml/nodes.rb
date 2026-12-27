@@ -14,6 +14,9 @@ module Llmtml
     def tag? = type == :tag
     def dash? = type == :dash
     def plain? = type == :plain
+
+    # Says whether it can be `name = value`. A `:set` line sets a value inside an action.
+    def value? = %i[plain set].include?(type)
   end
 
   CONTENT = {

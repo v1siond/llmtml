@@ -56,7 +56,7 @@ module Llmtml
     # a program
 
     def program(source)
-      scope = Scope.new(Names.defined(source), outer: Scope.new(@names.inherited_names(source)))
+      scope = Scope.new(Names.defined(source), outer: Scope.new(@names.inherited_names(source)), inside: [source])
       groups = source.nodes.slice_when { |one, other| one.content || other.content }
       groups.flat_map { |nodes| section(nodes, source, scope) }
     end
@@ -104,7 +104,7 @@ module Llmtml
           scope.load(*names)
           next []
         end
-        other = line.node.plain? ? nil : line.text.match(ELSE)
+        other = line.node.value? ? nil : line.text.match(ELSE)
         raise Error.new(line.node, "else has no if above it") if other && !after_if
 
         found = statement(line, other && other[1], scope)
@@ -115,7 +115,7 @@ module Llmtml
 
     def statement(line, otherwise, scope)
       node = line.node
-      return [assignment(node, scope)] if node.plain?
+      return [assignment(node, scope)] if node.value?
 
       check_statement(node)
       head, condition = Reader.split_condition(otherwise || line.text)

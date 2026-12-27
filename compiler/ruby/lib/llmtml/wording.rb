@@ -113,7 +113,9 @@ module Llmtml
 
       meaning = Wording.known(written, node, scope)
       return match[0] if !brackets && plain_word?(meaning, written, scope)
-      return apart(match, "the value of #{meaning.name}") if meaning.is_a?(Variable)
+      if meaning.is_a?(Variable)
+        return after_determiner(found["determiner"], apart(match, "the value of #{meaning.name}"), false)
+      end
 
       ends &&= match.post_match.match?(/\A[ .!?]*\z/)
       words = meaning(meaning, node, scope, notes, ends: ends)
@@ -156,12 +158,13 @@ module Llmtml
 
     def noted?(notes, definition) = notes.any? { |note| note.place == definition.place }
 
-    # A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may use its
-    # own name as an ordinary word.
+    # A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or a process
+    # may use its own name as an ordinary word.
     def plain_word?(meaning, written, scope)
-      return meaning.is_a?(Variable) unless meaning.is_a?(Definition)
+      return true if meaning.is_a?(Variable)
 
-      scope.inside.first&.place == meaning.place || (meaning.placeholder? && !written.include?("_"))
+      is_own = scope.inside.first&.place == meaning.place
+      is_own || (meaning.is_a?(Definition) && meaning.placeholder? && !written.include?("_"))
     end
 
     # A word of a path is left alone. `accept/reject` is no path, because each side is a name.
@@ -174,10 +177,9 @@ module Llmtml
 
     # Keeps a value apart from the letters it is written against, as in <attempts>-file.
     def apart(match, words)
-      determiner = match.named_captures["determiner"]
-      determiner = determiner ? "#{determiner} " : ""
-      is_joined = (match.pre_match + determiner).match?(%r{[#{WORD}/-]\z}) || match.post_match.match?(%r{\A[#{WORD}/-]})
-      determiner + (is_joined ? "(#{words})" : words)
+      is_joined = match.post_match.match?(%r{\A[#{WORD}/-]})
+      is_joined ||= match.named_captures["determiner"].nil? && match.pre_match.match?(%r{[#{WORD}/-]\z})
+      is_joined ? "(#{words})" : words
     end
 
     def stated(part, node, scope, notes)

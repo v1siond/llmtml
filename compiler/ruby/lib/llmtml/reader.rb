@@ -21,10 +21,10 @@ module Llmtml
       items.select { |item| is_list && item != "" }
     end
 
-    # Says whether it holds statements of its own: a tag, or a condition with a block under it. They don't fit inside
+    # Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit inside
     # a sentence, so such a definition is only carried out.
     def statements?
-      lines.any? { |line| line.node.tag? || (line.children.any? && Reader.split_condition(line.text).last != "") }
+      lines.any? { |line| %i[tag set].include?(line.node.type) || (line.children.any? && Reader.split_condition(line.text).last != "") }
     end
   end
 
@@ -65,6 +65,7 @@ module Llmtml
 
     def read(path, text)
       nodes = tree(lines(text).each_with_index.filter_map { |line, index| node(path, index + 1, line) })
+      nodes.each { |node| find_values(node) }
       nodes.each { |node| check_content(node) }
       Source.new(path, nodes, definitions(nodes))
     end
@@ -149,6 +150,29 @@ module Llmtml
 
       last = nodes.index { |node| !node.plain? || node.text == "]" }
       last && nodes[last].plain? ? last + 1 : 0
+    end
+
+    # Finds the lines that set a value inside an action. An action is a definition with a dash or a tag, and in any other
+    # definition such a line is text.
+    def find_values(node)
+      return unless [nil, :process].include?(node.content)
+
+      check_values(node) if node.dash?
+      is_action = node.keyword == "define" && !node.children.all?(&:plain?)
+      node.children.each do |child|
+        child.type = :set if is_action && assignment(child)
+        find_values(child)
+      end
+    end
+
+    def check_values(node)
+      in_list = false
+      with_plain_lines(node).drop(1).each do |line|
+        in_list = line.text == "[" if ["[", "]"].include?(line.text)
+        next if in_list || !line.text.match?(/\A\p{L}[\p{L}\p{N}_-]* *=(?!=)/)
+
+        raise Error.new(line, "name = value sets nothing under a line with a dash, write it in the column of that dash")
+      end
     end
 
     def definitions(nodes)
@@ -252,7 +276,7 @@ module Llmtml
 
     # The name and the value of `name = value`.
     def assignment(node)
-      parts = node.plain? ? node.text.match(/\A(\p{L}[\p{L}\p{N}_ -]*?) *=(?!=) *(.*)\z/) : nil
+      parts = node.value? ? node.text.match(/\A(\p{L}[\p{L}\p{N}_ -]*?) *=(?!=) *(.*)\z/) : nil
       parts && [parts[1], parts[2]]
     end
   end

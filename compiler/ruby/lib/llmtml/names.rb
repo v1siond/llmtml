@@ -34,7 +34,7 @@ module Llmtml
       programs.reduce({}) do |names, program|
         around = inherited_names(program, [source.path, *seen])
         known = own[program.path]
-        Scope.merge(names, { **around, **brought(known), **variables(program, [source.path]), **known })
+        Scope.merge(names, { **around, **brought(known), **variables(program, source), **known })
       end
     end
 
@@ -109,15 +109,20 @@ module Llmtml
       processes.reduce({}) { |names, process| Scope.merge(names, own[process.path]) }
     end
 
-    # What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all of it.
-    def variables(source, seen)
-      loaded = own[source.path].sort_by { |name, _meaning| name.b }.map(&:last)
-      set = loaded.map do |meaning|
-        next assigned([meaning.node]) if meaning.is_a?(Definition)
+    # What a program sets, itself or in the files it loads from. We can't know the order from here, so a process knows all
+    # of it.
+    def variables(program, process)
+      reached = [process.path]
+      following = [program.path]
+      until following.empty?
+        path = following.shift
+        next if reached.include?(path)
 
-        meaning.is_a?(Source) && !seen.include?(meaning.path) ? variables(meaning, [source.path, *seen]) : {}
+        reached << path
+        following += own.fetch(path, {}).values.map { |meaning| meaning.is_a?(Source) ? meaning.path : meaning.node.path }
       end
-      {}.merge(*set, assigned(source.nodes))
+      others = (reached - [process.path, program.path]).sort_by(&:b)
+      {}.merge(*[*others.map { |path| @folder.source(path) }, program].map { |source| assigned(source.nodes) })
     end
 
     def assigned(nodes)
@@ -127,7 +132,7 @@ module Llmtml
 
     # The plain lines that can set a value. A plain line under a dash or a definition is text, so it sets nothing.
     def carried_out(node)
-      return [node] if node.plain?
+      return [node] if node.value?
       return [] unless [nil, :process].include?(node.content)
 
       is_block = node.tag? && node.keyword != "define"
