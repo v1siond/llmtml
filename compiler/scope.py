@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from reader import Definition, Node, Source, key
 
@@ -43,17 +43,15 @@ class Scope:
     brought: Dict[str, Meaning] = field(default_factory=dict)
     # the definitions and processes this text is written in, the closest one last
     inside: Tuple[Meaning, ...] = ()
-    # definitions whose further sentences this output already holds
-    noted: Set[object] = field(default_factory=set)
     # names found only when they are written in brackets or with an underscore
     as_written_only: bool = False
 
     def block(self) -> "Scope":
         """Names are visible to the end of the file, variables only in their block."""
-        return Scope(self.names, self.outer, dict(self.variables), self.brought, self.inside, self.noted)
+        return Scope(self.names, self.outer, dict(self.variables), self.brought, self.inside)
 
     def enter(self, meaning: Meaning, names: Dict[str, Meaning]) -> "Scope":
-        return Scope(names, self, {}, {}, (*self.inside, meaning), self.noted)
+        return Scope(names, self, {}, {}, (*self.inside, meaning))
 
     def find(self, name: str) -> Optional[Meaning]:
         found = self.variables.get(key(name)) or self.names.get(key(name)) or self.brought.get(key(name))

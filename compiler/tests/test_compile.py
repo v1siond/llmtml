@@ -141,6 +141,45 @@ class Compile(unittest.TestCase):
         self.assertIn("day_one", message)
         self.assertFalse(self.out.exists(), "an error must leave no output behind")
 
+    def test_every_use_of_a_long_meaning_carries_all_its_lines(self):
+        text = self.hook("<define fill_book>\n  - write the bill\n  - close the book\n"
+                         "<fill_book for the bar if it is monday>\n<fill_book for the kitchen if it is tuesday>\n")
+        self.assertEqual(text.count("    - Note: close the book\n"), 2, text)
+
+    def test_a_list_or_a_plain_value_is_used_wherever_its_name_is_written(self):
+        text = self.hook("<define toppings>\n  cheese, tomato, basil\n<define spices>\n  [salt,pepper]\n<define limit>\n  3\n"
+                         "- put the toppings on the pizza\n- add spices up to the limit\n")
+        self.assertIn("1. Put the cheese, tomato, basil on the pizza.\n2. Add salt, pepper up to the 3.", text)
+
+    def test_a_placeholder_with_an_underscore_is_used_without_brackets_too(self):
+        text = self.hook("<define table_number>\n  {table_number}\n- clean table_number and leave the table number sign\n")
+        self.assertIn("1. Clean {table_number} and leave the table number sign.", text)
+
+    def test_a_variable_is_visible_only_in_its_block(self):
+        self.assertIn(":7: n_tries", self.error("<if it is late>\n  n_tries = 0\n- raise n_tries\n"))
+        self.assertIn("Raise n_tries", self.hook("<if it is late>\n  n_tries = 0\n  - raise n_tries\n"))
+
+    def test_a_definition_keeps_the_block_under_its_condition(self):
+        define = "<define decide>\n  <if the guest is angry>\n    - offer a coffee\n  - wave\n"
+        self.write("shared/moods.md", define)
+        steps = "1. If the guest is angry: offer a coffee.\n2. Wave.\n"
+        self.assertIn(steps, self.hook("<load decide from shared/moods.md>\n<decide>\n"))
+        self.assertIn("## decide\n\n" + steps, (self.out / "shared/moods.md").read_text())
+        self.assertIn(":6: decide", self.error("<load decide from shared/moods.md>\n- smile and decide on a table\n"))
+
+    def test_a_keyword_can_not_be_a_name(self):
+        self.assertIn(":5: ", self.error("<define start>\n  - open the door\n"))
+
+    def test_a_title_with_a_period_does_not_cut_a_meaning(self):
+        text = self.hook("<define owner>\n  - the brother of Mr. Smith. He pays.\n- call the owner today\n")
+        self.assertIn("1. Call the brother of Mr. Smith today.\n    - Note: He pays.", text)
+
+    def test_a_list_from_a_definition_is_copied_before_it_grows(self):
+        define = "<define toppings>\n  cheese, tomato\n"
+        self.assertIn(":7: toppings", self.error(define + "<add to toppings: basil>\n"))
+        self.assertIn("1. Make a list named mine with: cheese, tomato.\n2. Add basil to mine.",
+                      self.hook(define + "mine = toppings\n<add to mine: basil>\n"))
+
     # statements
 
     def test_a_condition_comes_first_and_holds_the_whole_line(self):
@@ -164,6 +203,14 @@ class Compile(unittest.TestCase):
                          "- add basil if vegetarian\n- stop if not late_order or cook\n")
         self.assertIn("1. If the order has no meat: add basil.", text)
         self.assertIn("2. If this is not an order that arrived after closing time or this is a person who prepares orders: stop.", text)
+
+    def test_one_unknown_word_as_a_condition_is_an_error(self):
+        self.assertIn(":5: vegetarian", self.error("- add basil if vegetarian\n"))
+        self.assertIn("1. If exist: delete the file.", self.hook("- delete the file if exist\n"))
+
+    def test_a_truth_named_with_an_article_reads_as_a_condition(self):
+        text = self.hook("<load vegetarian from shared/concepts.md>\n- add basil if this is a vegetarian\n")
+        self.assertIn("1. If the order has no meat: add basil.", text)
 
     def test_a_named_action_with_several_lines_becomes_several_steps(self):
         text = self.hook("<load load_attempts from shared/actions.md>\nattempts = load_attempts\n")
@@ -283,6 +330,10 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.run_command().returncode, 0)
         self.assertEqual(first, {p: p.read_bytes() for p in self.out.rglob("*.md")})
         self.assertEqual(len(first), 3)
+
+    def test_a_file_with_a_byte_order_mark_is_read(self):
+        self.write("shared/marked.md", "\ufeff<define dish>\n  - a plate of food\n")
+        self.assertIn("a plate of food", self.compiled("shared/marked.md"))
 
     def test_two_sources_with_one_output_or_an_output_inside_the_source_are_refused(self):
         self.write("shared/actions.llmtml", HOOK + "- go home\n")

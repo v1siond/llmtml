@@ -127,7 +127,9 @@ class Translator:
         for definition in source.definitions.values():
             others = Scope(self._all_definitions(), as_written_only=True)
             scope = others.enter(definition, self._names_of_file(source.path))
-            blocks += [f"## {definition.name}", self._body(definition.entries, scope, definition.is_value)]
+            text = ("\n".join(_numbered(self._steps(definition.entries, scope), "")) if definition.has_blocks
+                    else self._body(definition.entries, scope, definition.is_value))
+            blocks += [f"## {definition.name}", text]
         return blocks
 
     def _body(self, entries: List[Entry], scope: Scope, value: bool = False) -> str:
@@ -292,8 +294,9 @@ class Translator:
     def _add_to(self, name: str, item: str, node: Node, scope: Scope) -> Step:
         notes: List[Note] = []
         target = known(name, node, scope)
-        to = name if isinstance(target, Variable) else self._wording.meaning(target, node, scope, notes, ends=False)
-        return Step(f"add {self._wording.phrase(item, node, scope, notes, ends=False)} to {to}", [], notes)
+        if not isinstance(target, Variable):
+            raise node.error(f"{name} is a definition and can't grow, copy it into a list of the program first: my_list = {name}")
+        return Step(f"add {self._wording.phrase(item, node, scope, notes, ends=False)} to {target.name}", [], notes)
 
     def _assignment(self, node: Node, scope: Scope) -> Step:
         match = ASSIGNMENT.fullmatch(node.text)
@@ -308,8 +311,11 @@ class Translator:
 
     def _assigned(self, name: str, value: str, node: Node, scope: Scope) -> Step:
         notes: List[Note] = []
-        if value.startswith("[") and value.endswith("]"):
-            items = [self._wording.phrase(i.strip(), node, scope, notes) for i in value[1:-1].split(",") if i.strip()]
+        copied = scope.find(value)
+        listed = copied.list_items if isinstance(copied, Definition) else []
+        if listed or (value.startswith("[") and value.endswith("]")):
+            written = listed or [item.strip() for item in value[1:-1].split(",") if item.strip()]
+            items = [self._wording.phrase(item, node, scope, notes) for item in written]
             return Step(f"make a list named {name} with: {', '.join(items)}" if items else f"make an empty list named {name}", [], notes)
         instruction = value[1:-1].strip() if value.startswith("<") and value.endswith(">") else ""
         meaning = scope.find(instruction or value)

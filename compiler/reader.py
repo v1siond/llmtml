@@ -11,6 +11,8 @@ CONTENT_TAGS = {"hook_name": "name", "process_name": "name", "rule_name": "name"
                 "rule_description": "description", "process_rules": "rules", "rule": "rule",
                 "exception": "exception", "process": "process"}
 PROPOSED = re.compile(r"(for each|repeat|return|takes)\b", re.I)
+RESERVED = re.compile(r"(add to|define|else|if|load|start|for each|repeat|return|takes)(?![\w-])", re.I)
+PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 ASSIGNMENT = re.compile(r"([A-Za-z][\w -]*?)\s*=(?!=)\s*(.*)$")
 # The same rule as the syntax highlight in vscode/: with a space on both sides these are comparisons.
 COMPARISON = re.compile(r"(?<=\s)[<>]=?(?=\s)")
@@ -70,7 +72,25 @@ class Definition:
     def is_value(self) -> bool:
         """A value is written without a dash, and a placeholder is a value however it is written."""
         first = self.entries[0]
-        return not first.node.is_dash and not first.node.is_tag or bool(re.fullmatch(r"\{[^{}]*\}", first.text))
+        return not first.node.is_dash and not first.node.is_tag or self.is_placeholder
+
+    @property
+    def is_placeholder(self) -> bool:
+        return bool(PLACEHOLDER.fullmatch(self.entries[0].text))
+
+    @property
+    def list_items(self) -> List[str]:
+        """The items of a value that is a list, however the list is written."""
+        first = self.entries[0]
+        if not self.is_value or first.items or "`" in first.text:
+            return first.items if self.is_value else []
+        items = [item.strip() for item in first.text.strip("[]").split(",")]
+        return items if len(items) > 1 or first.text.startswith("[") else []
+
+    @property
+    def has_blocks(self) -> bool:
+        """Statements with a condition or a block of their own, which don't fit inside a sentence."""
+        return any(e.node.is_tag and (e.children or split_condition(e.node.inner)[1]) for e in self.entries)
 
 
 @dataclass
@@ -160,6 +180,8 @@ def _definitions(nodes: List[Node]) -> Dict[str, Definition]:
         name = node.inner[len("define"):].strip()
         if not re.fullmatch(r"[A-Za-z][\w -]*", name):
             raise node.error(f"'{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -")
+        if RESERVED.match(name):
+            raise node.error(f"'{name}' begins with a keyword of the language, so it can't be a name")
         if key(name) in found:
             raise node.error(f"{name} is already defined at line {found[key(name)].node.line}")
         found[key(name)] = Definition(name, node, entries_of(node))

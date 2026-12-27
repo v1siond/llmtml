@@ -27,7 +27,7 @@ class Folder:
 
     def _add(self, path: Path, name: str) -> None:
         try:
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")
             if path.suffix == ".md" and not is_definitions(text):
                 self.left_out.append(name)
                 return

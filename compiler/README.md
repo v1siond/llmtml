@@ -75,7 +75,7 @@ What isn't in that folder is looked up from the source folder, so `shared_folder
 | `{name}` | the same text, because the trigger fills it in |
 | a comment | nothing |
 
-A meaning can be longer than fits in the middle of a sentence. Then its first sentence takes the place of the name, and the rest follows under the line as a note, once in each file.
+A meaning can be longer than fits in the middle of a sentence. Then its first sentence takes the place of the name, and the rest follows under the line as a note. Every line that uses the name carries its note again, because an earlier one may sit under a condition that was false.
 
 ## Notes: cases the language leaves open
 
@@ -85,8 +85,8 @@ The pages of the language don't settle these cases. This is how the compiler rea
 2. **A definition in a program holds in the whole file,** also above its line. `declarations.md` asks for it above the first use, while the example in `actions.md` writes it below. A loaded name holds only from its load statement on, as `reading.md` says.
 3. **A definition may use names of its own file** that the program didn't load. Without this the program would hold a word that nothing explains.
 4. **A definition may use its own name as an ordinary word,** and it stays that word. Definitions that need each other are an error.
-5. **A value counts as a name only in brackets or with an underscore in it.** With `path` defined as `{path}`, `<path>` is replaced and the word "path" is left alone. A meaning, written with a dash, is replaced wherever its name is written.
-6. **How an unknown name is recognized.** It is a word in brackets, a word with an underscore, or a tag that holds only single words, such as `<reject and close_order>`. A tag of several plain words, such as `<ask the guest: why?>`, is an instruction. A word in backticks or inside a path is never a name.
+5. **A placeholder counts as a name only in brackets or with an underscore in it.** With `path` defined as `{path}`, `<path>` is replaced and the word "path" is left alone. Any other meaning, a list or a number included, is replaced wherever its name is written.
+6. **How an unknown name is recognized.** It is a word in brackets, a word with an underscore, a tag that holds only single words, such as `<reject and close_order>`, or a single word that is a whole condition, such as `if vegetarian`. The words `exist` and `exists` are the exception, because `names.md` writes `if exist`. A tag of several plain words, such as `<ask the guest: why?>`, is an instruction. A word in backticks or inside a path is never a name.
 7. **`if` in a value stays where it is.** `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file, as the example in `variables.md` means it. In a tag or a dash line the condition runs to the end of the line, and everything after `if` belongs to it.
 8. **`if` inside quotes or backticks begins no condition,** and neither does `if` in a rule, a description or any other content, because content is never carried out.
 9. **An action with a condition and a block** carries out the action and then the block when the condition is true, and neither when it is false.
@@ -97,6 +97,9 @@ The pages of the language don't settle these cases. This is how the compiler rea
 14. **One name has one meaning in a file.** Loading a second meaning for it is an error.
 15. **In a file of definitions,** a name in brackets or with an underscore that the file lacks is looked up in the other files of definitions.
 16. **The proposed constructs** (`for each`, `repeat`, `return`, `takes` and the map) are errors, because their syntax may still change.
+17. **A list that comes from a definition can't grow,** because the definition is the same for every program. `mine = toppings` copies it into a list of the program, and `<add to mine: basil>` adds to that one.
+18. **A definition with a condition or a block** is carried out by a tag that begins with its name. Inside a sentence it is an error, because its steps don't fit there.
+19. **A load or a definition alone under an `if`** is an error, because the condition would decide nothing: a name keeps its meaning to the end of the file.
 
 The articles are fitted to the sentence, so "every late_order" becomes "every order that ...". The rest of the grammar is left as the definition has it: a definition written as a noun reads well where the name is used as a noun.
 

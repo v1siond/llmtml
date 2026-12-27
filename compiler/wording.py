@@ -12,7 +12,9 @@ from scope import Conflict, Meaning, Scope, Variable, origin
 DETERMINERS = ("a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their")
 ARTICLE = re.compile(r"(an?|the)\s+", re.I)
 TRUTH = re.compile(r"true (?:when|if)\s+", re.I)
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\bMrs\.)\s+(?=[A-Z])")
+# One word that follows `if` and is no name. The page on names writes `if exist`.
+PLAIN_CONDITION = ("exist", "exists")
 OPERATOR = re.compile(r"\s*,\s*|\s+(?:and|or)\s+", re.I)
 CODE = r"(?P<code>`[^`]*`)"
 BRACKETS = r"<(?P<brackets>[A-Za-z][^<>]*)>"
@@ -23,6 +25,8 @@ UNDERSCORED = r"(?P<underscored>(?<![\w/.-])[A-Za-z][\w-]*_[\w-]*(?![\w/-]|\.\w)
 class Note:
     text: str
     items: List[str] = field(default_factory=list)
+    # the definition the note belongs to, so one line carries it once
+    source: object = None
 
 
 def output_path(path: str) -> str:
@@ -71,16 +75,17 @@ class Wording:
             raise node.error(f"the definition of {meaning.name} uses itself")
         inner = scope.enter(meaning, self._names_of_file(meaning.node.path))
         first = meaning.entries[0]
+        if meaning.has_blocks:
+            raise node.error(f"{meaning.name} holds statements with a condition or a block, so only a tag that begins with its name can use it")
         if meaning.is_value:
-            text = self.phrase(first.text or ", ".join(first.items), first.node, inner, notes, value=True)
-            self._note_kind(meaning, text, scope, notes)
+            text = self.phrase(", ".join(meaning.list_items) or first.text, first.node, inner, notes, value=True)
+            self._note_kind(meaning.kind, text, scope, notes)
             return text
         if ends and len(meaning.entries) == 1 and not first.items:
             return self.phrase(_text(first), first.node, inner, notes)
         sentence, *rest = SENTENCE_END.split(_text(first), maxsplit=1)
         text = self.phrase(sentence, first.node, inner, notes, ends=False)
-        if origin(meaning) not in scope.noted:
-            scope.noted.add(origin(meaning))
+        if not _has_note(notes, meaning):
             notes.extend(self._rest(meaning, "".join(rest), inner, notes))
         return text
 
@@ -88,23 +93,25 @@ class Wording:
         first, *others = meaning.entries
         lines = [(first, rest)] if rest or first.items else []
         lines += [(entry, _text(entry)) for entry in others]
-        return [Note(f"Note: {self.phrase(text, entry.node, inner, notes)}".strip(), self.items(entry, inner, notes))
+        return [Note(f"Note: {self.phrase(text, entry.node, inner, notes)}".strip(), self.items(entry, inner, notes), origin(meaning))
                 for entry, text in lines]
 
-    def _note_kind(self, meaning: Definition, text: str, scope: Scope, notes: List[Note]) -> None:
-        kind = meaning.kind
-        if not kind or origin(kind) in scope.noted:
+    def _note_kind(self, kind: Optional[Definition], text: str, scope: Scope, notes: List[Note]) -> None:
+        if not kind or _has_note(notes, kind):
             return
-        scope.noted.add(origin(kind))
         inner = scope.enter(kind, self._names_of_file(kind.node.path))
         whole = " ".join(self.phrase(_text(e), e.node, inner, notes) for e in kind.entries)
-        notes.append(Note(f"Note: {text} is {whole}", [i for e in kind.entries for i in self.items(e, inner, notes)]))
+        items = [item for entry in kind.entries for item in self.items(entry, inner, notes)]
+        notes.append(Note(f"Note: {text} is {whole}", items, origin(kind)))
 
     def items(self, entry, scope: Scope, notes: List[Note]) -> List[str]:
         return [self.phrase(item, entry.node, scope, notes) for item in entry.items]
 
     def condition(self, text: str, node: Node, scope: Scope, notes: List[Note]) -> str:
         """A name that is a whole condition, or a whole side of `and` and `or`, is put as a statement."""
+        word = re.fullmatch(r"(?:not\s+)?([A-Za-z][\w-]*)", text)
+        if word and word.group(1).lower() not in PLAIN_CONDITION:
+            known(word.group(1), node, scope)
         done, before, position = "", "", 0
         masked = QUOTED.sub(lambda m: "." * len(m.group()), text)
         for operator in [*OPERATOR.finditer(masked), None]:
@@ -118,12 +125,13 @@ class Wording:
         return done
 
     def _stated(self, part: str, node: Node, scope: Scope, notes: List[Note]) -> str:
-        match = re.fullmatch(r"(not\s+)?<?([A-Za-z][\w -]*)>?", part.strip(), re.I)
+        truth = re.fullmatch(r"this is\s+(not\s+)?an?\s+([A-Za-z][\w -]*)", part.strip(), re.I)
+        match = truth or re.fullmatch(r"(not\s+)?<?([A-Za-z][\w -]*)>?", part.strip(), re.I)
         meaning = scope.find(match.group(2)) if match else None
         no = "not " if match and match.group(1) else ""
-        if isinstance(meaning, Variable):
+        if isinstance(meaning, Variable) and not truth:
             return f"{meaning.name} is {no}true"
-        if not isinstance(meaning, Definition) or meaning.is_value:
+        if not isinstance(meaning, Definition) or meaning.is_value or (truth and not TRUTH.match(meaning.entries[0].text)):
             return ""
         text = self.meaning(meaning, node, scope, notes, ends=False).rstrip(".")
         if TRUTH.match(text):
@@ -131,6 +139,10 @@ class Wording:
         if ARTICLE.match(text):
             return f"this is {no}{_sentence_case(text, 'x')}"
         return no + text
+
+
+def _has_note(notes: List[Note], meaning: Definition) -> bool:
+    return any(note.source == origin(meaning) for note in notes)
 
 
 def known(name: str, node: Node, scope: Scope) -> Meaning:
@@ -158,13 +170,13 @@ def _pattern(names: List[str], value: bool):
 
 
 def _is_plain_word(meaning: Meaning, written: str, scope: Scope) -> bool:
-    """A variable keeps its name, a value is used in brackets, and a definition may use its own name as a word."""
+    """A variable keeps its name, a placeholder is used in brackets, and a definition may use its own name as a word."""
     if isinstance(meaning, Variable):
         return True
     if not isinstance(meaning, Definition):
         return False
     is_own = bool(scope.inside) and origin(scope.inside[-1]) == origin(meaning)
-    return is_own or (meaning.is_value and "_" not in written)
+    return is_own or (meaning.is_placeholder and "_" not in written)
 
 
 def _in_path(match, scope: Scope) -> bool:
