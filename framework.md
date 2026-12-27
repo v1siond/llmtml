@@ -1,7 +1,7 @@
 # Description doc for AITML/LLMTML language
 
-instructions and Information act as xml labels, you want to keep them short and ensure they describe the action to take as simple as possible.
-There's many ways to structure the code the most common is html/xml tags approach
+Instructions and information act as xml labels, you want to keep them short and ensure they describe the action to take as simply as possible.
+There's many ways to structure the code, the most common is the html/xml tags approach.
 
 ## Example:
 
@@ -11,8 +11,8 @@ There's many ways to structure the code the most common is html/xml tags approac
 </Skill Name>
 ```
 
-The advantage of llms is that they don't need a specific markup language, you can be as specific and as vague as you want or need
-You are free to build any type of format too, which mean you can even play with python like synthax
+The advantage of llms is that they don't need a specific markup language, you can be as specific and as vague as you want or need.
+You are free to build any type of format too, which means you can even play with python like syntax.
 
 ```
 <Skill Information>
@@ -21,14 +21,14 @@ You are free to build any type of format too, which mean you can even play with 
   <Description>
      A cool skill that does something cooler
 ```
-The main thing is to build the system in a "pseudo code" way, which mean, design and architect the system, run the process manually with the design, then test it with the model
-You can build test suite that run agents through the process with easy or small tasks such that you don't lose too many tokens
-You can also use your real work as test for the system and optimize as you find gaps and issues, both approach have use cases, it'll depend on the context
+The main thing is to build the system in a "pseudo code" way, which means, design and architect the system, run the process manually with the design, then test it with the model.
+You can build test suites that run agents through the process with easy or small tasks, so you don't lose too many tokens.
+You can also use your real work as a test for the system and optimize as you find gaps and issues. Both approaches have use cases, it'll depend on the context.
 
 ## Use any format, standard or paradigm
-You can use make the systems with rails like format, elixir like format, basically use your favorite language approach with xml like tags
-You can also build systems with OOP, functional, use apttern matching to drive the llm
-below is a example program written in llmtml that runs a hook that validates agents report and, given a series of conditions, accept or rejects them
+You can make the systems with a rails like format or an elixir like format, basically use your favorite language approach with xml like tags.
+You can also build systems with OOP or functional, and use pattern matching to drive the llm.
+Below is an example program written in llmtml. It runs a hook that validates the agents' reports and, given a series of conditions, accepts or rejects them.
 
 ## Example:
 
