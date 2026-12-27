@@ -151,7 +151,7 @@ below is a example program written in llmtml that runs a hook that validates age
 <Process description>
   - Validates that mandatory and assigned skills were loaded and strictly followed by a given Agent.
 <Process Rules>
-  - All questions, validations and writting actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
+  - All questions, validations and writing actions from the program are executed by the Reviewer agent. Acceptance and Rejection is also handled by the reviewer.
   - Agent answers reviewer questions, instructions and veredict.
 <load report_message, good_reason_to_skip_process_steps as good_reason, ai_slop from llmtml/concepts.md>
 <load mandatory_skills from shared_folder_path/concepts.md>
