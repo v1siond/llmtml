@@ -1,0 +1,1 @@
+the output folder can't hold the source folder or be inside it

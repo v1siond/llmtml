@@ -1,0 +1,24 @@
+hooks/above.llmtml:1: late_order was never loaded or defined above this line
+hooks/block.llmtml:1: lost_order was never loaded or defined above this line
+hooks/brackets.llmtml:1: nobody was never loaded or defined above this line
+hooks/content.llmtml:3: <Process Rules> holds content and can't be written among statements
+hooks/dash.llmtml:1: an instruction written out as text begins with a dash
+hooks/each_other.llmtml:4: the definition of day_one uses itself
+hooks/else.llmtml:1: else has no if above it
+hooks/else_twice.llmtml:5: else has no if above it
+hooks/endless.llmtml:2: again carries itself out without end
+hooks/grow.llmtml:2: toppings is a definition and can't grow, copy it into a list of the program first: my_list = toppings
+hooks/leave_block.llmtml:3: n_tries was never loaded or defined above this line
+hooks/map.llmtml:1: a map is only proposed in the language, so it has no translation yet
+hooks/nothing.llmtml:1: nothing is carried out here, write the instruction before if or under the tag
+hooks/only_if.llmtml:1: nothing is carried out here, write the instruction before if or under the tag
+hooks/outside.llmtml:5: in a process file every statement is written under <process>
+hooks/proposed.llmtml:1: 'for each' is only proposed in the language, so it has no translation yet
+hooks/sentence.llmtml:2: calm holds statements, so it is used only in a tag that holds nothing but names and a condition
+hooks/several.llmtml:1: refuse was never loaded or defined above this line
+hooks/tag.llmtml:1: refuse was never loaded or defined above this line
+hooks/under.llmtml:2: nothing can be written under a line that sets a value
+hooks/underscore.llmtml:1: lost_order was never loaded or defined above this line
+hooks/variable.llmtml:2: plates holds a variable, and a variable can't be carried out
+hooks/word.llmtml:1: vegetarian was never loaded or defined above this line
+processes/check_stock.llmtml:11: reject has more than one meaning here, load it in this file: shared/actions.md:1, shared/other.md:1

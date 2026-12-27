@@ -1,0 +1,4 @@
+# The bytes of these files matter, so git leaves their line ends alone.
+* -text
+# The Elixir compiler wrote these folders, and we read them before we kept them.
+*/expected/** linguist-generated

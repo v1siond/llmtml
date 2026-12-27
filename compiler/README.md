@@ -1,0 +1,151 @@
+# The llmtml compiler
+
+The compiler reads a folder of llmtml and writes a folder of ordinary instruction files. Every name is replaced by what it means, so an agent can follow a file without knowing llmtml. When we run it again on the same folder, we get the same bytes.
+
+Elixir is the reference. We decide every rule of the language there first. A compiler in another language lives in its own folder beside it, follows the same rules and passes the same cases.
+
+## How to call it
+
+You need Elixir 1.15 or later, and nothing else has to be installed. Go into `compiler/elixir` and give the command the folder that holds your programs and the folder it should write to:
+
+```
+mix llmtml.compile ../../programs ../../instructions
+```
+
+It prints how many files it wrote. The output has the folders and the file names of the source. We chose the extension `.md`, because our concepts and actions are already written that way.
+
+Every `.llmtml` file gets a file. A `.md` file gets one when its first line is a definition or a load statement. Any other `.md` file is documentation, so the compiler leaves it out and prints its name.
+
+When a program has a mistake, the compiler prints the file, the line and the reason. It writes nothing and ends with exit code 1.
+
+We never delete a file. If you removed or renamed a program, start from an empty output folder.
+
+### Folders that the trigger names
+
+A path can begin with a name that the trigger gives, such as `shared_folder_path`. The compiler reads that one as the folder `shared`. For any other name you say which folder it is:
+
+```
+mix llmtml.compile ../../programs ../../instructions --path common=shared
+```
+
+If a file isn't in that folder, the compiler looks for it from the source folder. That way `shared_folder_path/processes` finds `shared/processes` when it exists, and `processes` when it doesn't.
+
+## An example
+
+We have two files with definitions. This is `shared/concepts.md`:
+
+```
+<define late_order>
+  - an order that arrived after closing time
+```
+
+And this is `shared/actions.md`:
+
+```
+<define reject>
+  - the order goes back to the waiter. Tell the waiter the reason.
+```
+
+The program `hooks/check_order.llmtml` uses both:
+
+```
+<Hook Name>
+  - Check Order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load late_order from shared/concepts.md>
+<load reject from shared/actions.md>
+<reject if this is a late_order>
+- send the order to the kitchen
+```
+
+The compiler writes `hooks/check_order.md`. After the title, the description and a sentence that says how to follow the steps, it holds this:
+
+```
+1. If this is an order that arrived after closing time: the order goes back to the waiter. Tell the waiter the reason.
+2. Send the order to the kitchen.
+```
+
+## What each part becomes
+
+| In llmtml | In the instruction file |
+|---|---|
+| the name of a hook, a process or a rule | the title |
+| its description | the text under the title |
+| `<Process Rules>` and `<rule>` | a list under Rules |
+| `<exception>` | a list under Exceptions |
+| the statements | numbered steps, in the same order |
+| `if`, `else if` and `else` | "If ...:" and "Otherwise:" in front of what they decide |
+| a named action | its text, as one step or more |
+| a loaded process | one step that holds the rules and the steps of the process |
+| `<define name>` inside a program | its text, in every place where the name is used |
+| a file of definitions | one section for each name |
+| `name = value` | a step that sets the value, and the name stays in the text |
+| `{name}` | the same text, because the trigger fills it in |
+| a comment | nothing |
+
+Some meanings are too long for the middle of a sentence. Then we put the first sentence in place of the name, and the rest goes under the line as a note. We repeat the note every time, because an earlier one can sit under a condition that was false.
+
+We fit the articles to the sentence, so "every late_order" becomes "every order that arrived after closing time". The rest of the grammar comes from your definition. If you use a name as a noun, write its definition as a noun.
+
+## Cases the language leaves open
+
+The pages of the language don't say what happens in these cases, so we had to choose. If you want a different answer, we change it in Elixir first.
+
+### Where a name holds
+
+1. A program and its processes share their names. A process runs inside the program that loads it. It knows what the program loaded, and the program knows what the process loaded, from the line that loads the process. The example in `framework.md` needs both. If two programs give a process two meanings for the same name, using that name is an error.
+2. A definition inside a program holds in the whole file, also above its own line. `declarations.md` wants it above the first use, but the example in `actions.md` writes it below. A loaded name holds only from its load statement on, because `reading.md` says so.
+3. A definition can use the names of its own file even when the program didn't load them. Otherwise a word would stay in the text and nobody would explain it.
+4. A definition can use its own name as an ordinary word. Two definitions that need each other are an error.
+5. A name has one meaning in a file. If you load a second one, you get an error.
+6. In a file of definitions, a name in brackets or with an underscore that the file doesn't have is looked up in the other files of definitions.
+
+### What counts as a name
+
+7. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers.
+8. We only notice an unknown name when it looks like one. That is a word in brackets, a word with an underscore, a tag made of single words such as `<reject and close_order>`, or one word that is a whole condition, such as `if vegetarian`. `exist` and `exists` are allowed there, because `names.md` writes `if exist`. A tag with several plain words, such as `<ask the guest: why?>`, is an instruction, so a typing mistake inside it goes through.
+9. A word in backticks or inside a path is never a name.
+10. `<load x from y>` is an instruction when y is a word of the program, for example a list of things to load. When y looks like a path, it has to exist.
+
+### Conditions
+
+11. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file, and that is what the example in `variables.md` means.
+12. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
+13. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither.
+14. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
+
+### Definitions and processes in a line
+
+15. A definition with a tag, or with a block under a condition, has steps of its own. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error.
+16. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file.
+17. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
+
+### Lines with no place
+
+18. Nothing can be written under a load statement or under a line that sets a value. We report it, because it would disappear.
+19. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
+
+## Letters and spaces
+
+All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
+
+## How the Elixir compiler works
+
+We split the work in three stages, and each one stops the run when it finds mistakes. First `Folder` and `Reader` read every file into lines and definitions. Then `Names` looks up every load statement. At the end `Translator` writes each file: it asks `Scope` what a name means in that line, `Wording` puts the meaning in the sentence and `Markdown` writes the lists.
+
+The syntax highlight in `vscode/` reads one line at a time and doesn't know what a block or a name is, so we couldn't build on it. We kept its rule for `<` and `>`: with a space on both sides they compare two values.
+
+## Tests
+
+Our tests run the command on every folder in `compiler/cases`. From `compiler/elixir`:
+
+```
+mix test
+```
+
+This script runs the tests of every language that is in your checkout, and prints one line for each:
+
+```
+sh compiler/check.sh
+```

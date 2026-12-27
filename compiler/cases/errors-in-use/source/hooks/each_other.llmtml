@@ -1,0 +1,5 @@
+<define day_one>
+  - before day_two
+<define day_two>
+  - after day_one
+- wait for day_one

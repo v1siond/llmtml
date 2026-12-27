@@ -1,0 +1,3 @@
+<load reject from shared/other.md>
+<load check_stock from processes>
+<check_stock>

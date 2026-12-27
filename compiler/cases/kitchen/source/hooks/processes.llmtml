@@ -1,0 +1,12 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load reject, close_order from shared/actions.md>
+<load cook, table from shared/concepts.md>
+<load check_stock, close_day from processes>
+<check_stock if this is a late_order>
+<check_stock for the bar>
+<close_day>
+- never repeat close_day on a monday
+total = close_day
