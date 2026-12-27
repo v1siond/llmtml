@@ -1,0 +1,239 @@
+"""Reads the text of a file into lines with their blocks, and into the names it defines.
+
+A line ends with a line feed, a carriage return or both. A tab goes to the next fourth column, so inside a line
+the only white space is the space."""
+from __future__ import annotations
+
+import re
+from itertools import accumulate
+from pathlib import PurePosixPath
+from typing import Dict, List, Optional, Tuple
+
+from nodes import Definition, Entry, LlmtmlError, Node, Source, content, key, keyword, walk
+
+RESERVED = re.compile(r"(add to|define|else|if|load|start|for each|repeat|return|takes)(?![\w-])", re.I)
+IF = re.compile(r"(?<![\w-])if(?![\w-])", re.I)
+
+
+def read(path: str, text: str) -> Source:
+    nodes = tree([found for number, line in enumerate(lines(text), 1) for found in node_of(path, number, line)])
+    for node in nodes:
+        check_content(node)
+    return Source(path, nodes, definitions(nodes))
+
+
+def check_content(node: Node) -> None:
+    if content(node) == "process" and not node.children:
+        raise LlmtmlError(node, f"<{node.text}> has nothing written under it")
+    if content(node) not in (None, "process"):
+        content_lines(node)
+
+
+def is_llmtml(text: str) -> bool:
+    """A Markdown file belongs to llmtml when its first line, comments aside, is a definition or a load."""
+    written = (line.strip(" ") for line in lines(text))
+    first = next((line for line in written if line and not line.startswith("#")), "")
+    return bool(re.match(r"<(define|load) [^<>]+>", first, re.I))
+
+
+def lines(text: str) -> List[str]:
+    return [expand_tabs(line) for line in re.split(r"\r\n|\r|\n", text)]
+
+
+def expand_tabs(line: str) -> str:
+    *before, last = line.split("\t")
+    return "".join(part + " " * (4 - len(part) % 4) for part in before) + last
+
+
+def node_of(path: str, number: int, raw: str) -> List[Tuple[int, Node]]:
+    """The line with its indentation, or nothing for an empty line and a comment."""
+    line = re.sub(r"(  +|(?<=>) +)# .*$", "", raw.rstrip(" "))
+    text = line.strip(" ")
+    if not text or text.startswith("#"):
+        return []
+    indent = len(line) - len(line.lstrip(" "))
+    if text.startswith("- "):
+        return [(indent, Node(path, number, "dash", text[2:].strip(" ")))]
+    if not text.startswith("<"):
+        return [(indent, Node(path, number, "plain", text))]
+    node = Node(path, number, "tag", text[1:-1].strip(" "))
+    check_brackets(text, node)
+    return [(indent, node)]
+
+
+def check_brackets(text: str, node: Node) -> None:
+    if text.startswith("</"):
+        raise LlmtmlError(node, "a tag has no closing tag, its block ends with its indentation")
+    # With a space on both sides `<` and `>` are comparisons, the same rule as the syntax highlight in vscode/.
+    marks = re.sub(r"(?<= )[<>]=?(?= )", ".", text)
+    depths = list(accumulate({"<": 1, ">": -1}.get(mark, 0) for mark in marks))
+    if 0 not in depths:
+        raise LlmtmlError(node, "a tag is not closed on its line")
+    if depths.index(0) != len(marks) - 1:
+        raise LlmtmlError(node, "there is text after the tag, write the instruction as a line that begins with a dash")
+
+
+def tree(indented: List[Tuple[int, Node]]) -> List[Node]:
+    root = Node("", 0, "tag", "")
+    blocks = [(-1, root)]
+    for indent, node in indented:
+        while blocks[-1][0] >= indent:
+            blocks.pop()
+        blocks[-1][1].children.append(node)
+        blocks.append((indent, node))
+    return root.children
+
+
+def definitions(nodes: List[Node]) -> List[Definition]:
+    found = [definition(node) for node in walk(nodes) if keyword(node) == "define"]
+    seen: Dict[str, Definition] = {}
+    for one in found:
+        first = seen.setdefault(key(one.name), one)
+        if first is not one:
+            raise LlmtmlError(one.node, f"{one.name} is already defined at line {first.node.line}")
+    return found
+
+
+def definition(node: Node) -> Definition:
+    name = node.text[len("define"):].strip(" ")
+    if not re.fullmatch(r"[^\W\d_][\w -]*", name):
+        raise LlmtmlError(node, f"'{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -")
+    if RESERVED.match(name):
+        raise LlmtmlError(node, f"'{name}' begins with a keyword of the language, so it can't be a name")
+    return Definition(name, node, entries(node))
+
+
+def entries(node: Node) -> List[Entry]:
+    """The lines written under a tag. A line with no dash continues the line above it, and [ ] holds a list."""
+    found: List[Entry] = []
+    in_list = False
+    for child in (line for one in node.children for line in with_plain_lines(one)):
+        if child.type != "plain":
+            found.append(entry(child))
+            continue
+        if not found:
+            found.append(Entry(child, "", [], [n for n in child.children if n.type != "plain"]))
+        if child.text in ("[", "]"):
+            in_list = child.text == "["
+            continue
+        if in_list:
+            found[-1].items.append(re.sub(r",+$", "", child.text).strip(" "))
+            continue
+        found[-1].text = f"{found[-1].text} {child.text}".strip(" ")
+    if not found or not (found[0].text or found[0].items):
+        raise LlmtmlError(node, f"<{node.text}> has nothing written under it")
+    return found
+
+
+def with_plain_lines(node: Node) -> List[Node]:
+    if node.type == "tag":
+        return [node]
+    return [node, *(line for child in node.children if child.type == "plain" for line in with_plain_lines(child))]
+
+
+def entry(node: Node) -> Entry:
+    return Entry(node, node.text, [], [n for n in node.children if node.type == "tag" or n.type != "plain"])
+
+
+def lines_of_text(found: List[Entry]) -> List[Entry]:
+    """The entries of a text that is read, where a line under another line is one more line of the text."""
+    return [line for one in found
+            for line in (Entry(one.node, one.text, one.items, []), *lines_of_text(statements(one.children)))]
+
+
+def content_lines(node: Node) -> List[Entry]:
+    """The lines under a tag that holds text, such as a description or a rule."""
+    found = lines_of_text(entries(node))
+    for line in found:
+        if line.node.type == "tag":
+            raise LlmtmlError(line.node, f"<{node.text}> holds text, and every line of it begins with a dash")
+    return found
+
+
+def statements(nodes: List[Node]) -> List[Entry]:
+    """The lines of a block that is carried out."""
+    return [entries(Node(n.path, n.line, n.type, n.text, [n]))[0] if n.type == "dash" else entry(n) for n in nodes]
+
+
+def split_condition(text: str) -> Tuple[str, str]:
+    """What comes before `if`, and the condition, which runs to the end of the line. An `if` inside quotes or
+    backticks begins no condition."""
+    found = IF.search(mask_quoted(text))
+    if not found:
+        return text.strip(" "), ""
+    return text[:found.start()].strip(" "), text[found.end():].strip(" ").rstrip("?").strip(" ")
+
+
+def mask_quoted(text: str) -> str:
+    """The text with everything in quotes or backticks covered, at the same positions."""
+    return re.sub(r'"[^"]*"|`[^`]*`', lambda quoted: "." * len(quoted.group()), text)
+
+
+def load_parts(node: Node) -> Optional[Tuple[List[Tuple[str, Optional[str]]], str]]:
+    """The names and the path of a load tag, or None when the tag holds none."""
+    parts = re.fullmatch(r"load +(.+) +from +(.+)", node.text, re.I) if keyword(node) == "load" else None
+    return ([load_item(name) for name in parts.group(1).split(",")], parts.group(2)) if parts else None
+
+
+def load_item(text: str) -> Tuple[str, Optional[str]]:
+    name, *new_name = re.split(r" +as +", text.strip(" "), maxsplit=1, flags=re.I)
+    return name, new_name[0] if new_name else None
+
+
+def assignment(node: Node) -> Optional[Tuple[str, str]]:
+    """The name and the value of `name = value`."""
+    parts = re.fullmatch(r"([^\W\d_][\w -]*?) *=(?!=) *(.*)", node.text) if node.type == "plain" else None
+    return (parts.group(1), parts.group(2)) if parts else None
+
+
+# definitions
+
+
+def is_value(one: Definition) -> bool:
+    """A value is written without a dash. A placeholder is a value however it is written."""
+    return one.entries[0].node.type == "plain" or is_placeholder(one)
+
+
+def is_placeholder(one: Definition) -> bool:
+    return bool(re.fullmatch(r"\{[^{}]*\}", one.entries[0].text))
+
+
+def list_items(one: Definition) -> List[str]:
+    """The items of a value that is a list, however the list is written."""
+    first = one.entries[0]
+    if not is_value(one) or first.items:
+        return first.items if is_value(one) else []
+    items = [item.strip(" ") for item in first.text.lstrip("[").rstrip("]").split(",")]
+    is_list = "`" not in first.text and (len(items) > 1 or first.text.startswith("["))
+    return [item for item in items if is_list and item]
+
+
+def has_statements(one: Definition) -> bool:
+    """Says whether it holds statements of its own: a tag, or a condition with a block under it. They don't fit
+    inside a sentence, so such a definition is only carried out."""
+    return any(e.node.type == "tag" or (e.children and split_condition(e.text)[1]) for e in one.entries)
+
+
+# files
+
+
+def content_of(source: Source, kind: str) -> List[Node]:
+    return [node for node in source.nodes if content(node) == kind]
+
+
+def is_process(source: Source) -> bool:
+    return bool(content_of(source, "process"))
+
+
+def title(source: Source) -> str:
+    """The name the file gives itself, or its file name."""
+    return " ".join(e.text for node in content_of(source, "name") for e in entries(node)) or file_name(source)
+
+
+def file_name(source: Source) -> str:
+    return PurePosixPath(source.path).stem
+
+
+def only_defines(source: Source) -> bool:
+    """Says whether the file only defines names for other files."""
+    return all(keyword(node) in ("define", "load") for node in source.nodes)

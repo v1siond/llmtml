@@ -1,0 +1,236 @@
+"""Puts the meaning of a name in place of the name, inside a sentence or a condition.
+
+Every function gets the notes of the line so far and adds to them. A note is what a meaning says beyond the
+sentence that fits in the line."""
+from __future__ import annotations
+
+import re
+from typing import Dict, List, Optional, Tuple
+
+from markdown import Line
+from nodes import Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, output_path
+from reader import has_statements, is_placeholder, is_value, lines_of_text, list_items, mask_quoted, title
+from scope import Scope, is_same, place
+
+DETERMINERS = "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
+ARTICLE = re.compile(r"(?:an?|the) +", re.I)
+TRUTH = re.compile(r"true (?:when|if) +", re.I)
+OPERATOR = re.compile(r"( *, *| +(?:and|or) +)", re.I)
+VALUE_PATTERN = re.compile(r"<(?P<brackets>[^\W\d_][^<>]*)>")
+UNDERSCORED = r"(?P<underscored>(?<![\w/.-])[^\W\d_][\w-]*_[\w-]*(?![\w/-]|\.\w))"
+# One word that follows `if` and is no name. The page on names writes `if exist`.
+PLAIN_CONDITIONS = ("exist", "exists")
+
+
+class Wording:
+    def __init__(self, own: Dict[str, Dict[str, Meaning]]):
+        """`own` holds the names of every file, for the definitions written in it."""
+        self._own = own
+
+    def phrase(self, text: str, node: Node, scope: Scope, notes: List[Line], ends: bool = True, value: bool = False) -> str:
+        """The text with every name replaced. Without `ends` something follows the text, so a long meaning is cut
+        to its first sentence. With `value` only a name in brackets is a name, because the text is a command or a
+        path."""
+        pattern = VALUE_PATTERN if value else name_pattern(scope)
+        done, position = "", 0
+        match = pattern.search(text)
+        while match:
+            done += text[position:match.start()]
+            words = self._replacement(match, node, scope, notes, ends)
+            position = match.end() + repeated_noun(words, match)
+            done += words if words == match.group() else sentence_case(words, done)
+            match = pattern.search(text, position)
+        return done + text[position:]
+
+    def _replacement(self, match, node: Node, scope: Scope, notes: List[Line], ends: bool) -> str:
+        found = match.groupdict()
+        brackets = found.get("brackets")
+        written = brackets or found.get("name") or found.get("underscored")
+        if not written or (not brackets and in_path(match, scope)):
+            return match.group()
+        meaning = known(written, node, scope)
+        if not brackets and is_plain_word(meaning, written, scope):
+            return match.group()
+        if isinstance(meaning, Variable):
+            return apart(match, f"the value of {meaning.name}")
+        after = match.string[match.end():]
+        ends = ends and bool(re.fullmatch(r"[ .!?]*", after))
+        words = self.meaning(meaning, node, scope, notes, ends)
+        words = words.rstrip(".") if after or not ends else words
+        return after_determiner(found.get("determiner"), words, isinstance(meaning, Definition) and is_value(meaning))
+
+    def meaning(self, meaning: Meaning, node: Node, scope: Scope, notes: List[Line], ends: bool) -> str:
+        """The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes."""
+        if isinstance(meaning, Source):
+            return f"the process {title(meaning)} ({output_path(meaning.path)})"
+        if scope.is_inside(meaning):
+            raise LlmtmlError(node, f"the definition of {meaning.name} uses itself")
+        if has_statements(meaning):
+            raise LlmtmlError(node, f"{meaning.name} holds statements, so it is used only in a tag that holds nothing "
+                                    "but names and a condition")
+        inner = scope.enter(meaning, self._own[meaning.node.path])
+        first, *others = lines_of_text(meaning.entries)
+        if is_value(meaning):
+            words = self.phrase(", ".join(list_items(meaning)) or first.text, first.node, inner, notes, value=True)
+            self._note_kind(meaning.kind, words, scope, notes)
+            return words
+        if ends and not others and not first.items:
+            return self.phrase(first.text, first.node, inner, notes)
+        sentence, rest = first_sentence(first.text)
+        words = self.phrase(sentence, first.node, inner, notes, ends=False)
+        if not is_noted(notes, meaning):
+            self._note_rest(meaning, [Entry(first.node, rest, first.items, []), *others], inner, notes)
+        return words
+
+    def _note_rest(self, meaning: Definition, lines: List[Entry], inner: Scope, notes: List[Line]) -> None:
+        for line in lines:
+            if not line.text and not line.items:
+                continue
+            words = self.phrase(line.text, line.node, inner, notes)
+            items = self.items(line, inner, notes)
+            notes.append(Line(f"Note: {words}".strip(" "), items, place(meaning)))
+
+    def _note_kind(self, kind: Optional[Definition], words: str, scope: Scope, notes: List[Line]) -> None:
+        if not kind or is_noted(notes, kind):
+            return
+        inner = scope.enter(kind, self._own[kind.node.path])
+        lines = lines_of_text(kind.entries)
+        whole = " ".join([self.phrase(line.text, line.node, inner, notes) for line in lines])
+        items = [item for line in lines for item in self.items(line, inner, notes)]
+        notes.append(Line(f"Note: {words} is {whole}", items, place(kind)))
+
+    def items(self, entry: Entry, scope: Scope, notes: List[Line]) -> List[str]:
+        """The items of the list under a line, with their names replaced."""
+        return [self.phrase(item, entry.node, scope, notes) for item in entry.items]
+
+    def condition(self, text: str, node: Node, scope: Scope, notes: List[Line]) -> str:
+        """The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
+        statement, such as "this is an order that arrived after closing time"."""
+        word = re.fullmatch(r"(?:not +)?([^\W\d_][\w-]*)", text, re.I)
+        if word and word.group(1).lower() not in PLAIN_CONDITIONS:
+            known(word.group(1), node, scope)
+        done, position, after_name = "", 0, False
+        for index, masked in enumerate(OPERATOR.split(mask_quoted(text))):
+            part = text[position:position + len(masked)]
+            position += len(masked)
+            if index % 2:
+                done += part
+                continue
+            # "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
+            stated = None if after_name else self._stated(part, node, scope, notes)
+            done += self.phrase(part, node, scope, notes, ends=False) if stated is None else stated
+            after_name = stated is None and ends_with_name(part, scope)
+        return done
+
+    def _stated(self, part: str, node: Node, scope: Scope, notes: List[Line]) -> Optional[str]:
+        truth = re.fullmatch(r" *this is +(not +)?an? +([^\W\d_][\w -]*)", part, re.I)
+        found = truth or re.fullmatch(r" *(not +)?<?([^\W\d_][\w -]*?)>? *", part, re.I)
+        meaning = scope.find(found.group(2)) if found else None
+        no = "not " if found and found.group(1) else ""
+        if isinstance(meaning, Variable) and not truth:
+            return f"{meaning.name} is {no}true"
+        if not isinstance(meaning, Definition) or is_value(meaning):
+            return None
+        if truth and not TRUTH.match(meaning.entries[0].text):
+            return None
+        return statement(self.meaning(meaning, node, scope, notes, ends=False).rstrip("."), no)
+
+
+def name_pattern(scope: Scope):
+    words = "|".join("[ _]+".join(map(re.escape, name.split("_"))) for name in scope.plain_names())
+    name = rf"(?P<name>(?<![\w-])(?:{words})(?![\w-]|\.\w))|" if words else ""
+    return re.compile(rf"(?P<code>`[^`]*`)|(?:(?<![\w-])(?P<determiner>{DETERMINERS}) +)?"
+                      rf"(?:<(?P<brackets>[^\W\d_][^<>]*)>|{name}{UNDERSCORED})", re.I)
+
+
+def known(name: str, node: Node, scope: Scope) -> Meaning:
+    """The meaning of a name, or an error when it has none or more than one."""
+    meaning = scope.find(name)
+    if meaning is None:
+        raise LlmtmlError(node, f"{name} was never loaded or defined above this line")
+    if isinstance(meaning, Conflict):
+        raise LlmtmlError(node, f"{name} has more than one meaning here, load it in this file: {', '.join(meaning.places)}")
+    return meaning
+
+
+def is_plain_word(meaning: Meaning, written: str, scope: Scope) -> bool:
+    """A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may use
+    its own name as an ordinary word."""
+    if not isinstance(meaning, Definition):
+        return isinstance(meaning, Variable)
+    is_own = bool(scope.inside) and is_same(scope.inside[0], meaning)
+    return is_own or (is_placeholder(meaning) and "_" not in written)
+
+
+def in_path(match, scope: Scope) -> bool:
+    """A word of a path is left alone. `accept/reject` is no path, because each side is a name."""
+    first = match.string[:match.end()].split(" ")[-1]
+    last = match.string[match.end():].split(" ")[0]
+    word = (first + last).strip(".,:;?!\"'()")
+    return "/" in word and not all(scope.find(part) for part in word.split("/"))
+
+
+def apart(match, words: str) -> str:
+    """Keeps a value apart from the letters it is written against, as in <attempts>-file."""
+    determiner = f"{match.group('determiner')} " if match.groupdict().get("determiner") else ""
+    before = match.string[:match.start()] + determiner
+    is_joined = re.search(r"[\w/-]$", before) or re.match(r"[\w/-]", match.string[match.end():])
+    return determiner + (f"({words})" if is_joined else words)
+
+
+def is_noted(notes: List[Line], meaning: Definition) -> bool:
+    return any(note.place == place(meaning) for note in notes)
+
+
+def statement(words: str, no: str) -> str:
+    if TRUTH.match(words):
+        return ("it is not true that " if no else "") + TRUTH.sub("", words, count=1)
+    if ARTICLE.match(words):
+        return f"this is {no}{words[0].lower()}{words[1:]}"
+    return no + words
+
+
+def ends_with_name(part: str, scope: Scope) -> bool:
+    words = part.strip(" ").split(" ")
+    return any(isinstance(scope.find(" ".join(words[-count:])), Definition) for count in (1, 2, 3))
+
+
+def after_determiner(determiner: Optional[str], words: str, value: bool) -> str:
+    if not determiner:
+        return words
+    if value:
+        return f"{determiner} {words}"
+    if determiner.lower() not in ("a", "an"):
+        return f"{determiner} {words[ARTICLE.match(words).end():] if ARTICLE.match(words) else words}"
+    if not ARTICLE.match(words) and not TRUTH.match(words):
+        words = f"{'an' if re.match('[aeiou]', words, re.I) else 'a'} {words}"
+    return (words[:1].upper() if determiner[0] == "A" else words[:1].lower()) + words[1:]
+
+
+def sentence_case(words: str, before: str) -> str:
+    """A sentence opens with a capital. An article that opened a definition loses its own in the middle of one."""
+    before = before.strip(" ")
+    if not before:
+        return words
+    if before[-1] in ".!?":
+        return words[:1].upper() + words[1:]
+    return words[0].lower() + words[1:] if ARTICLE.match(words) else words
+
+
+def repeated_noun(words: str, match) -> int:
+    """`cook helper`, with cook as "a helper that ...", says helper once."""
+    noun = re.match(r"\w+ +(\w+) +that(?!\w)", words)
+    if not noun or words == match.group():
+        return 0
+    again = re.match(rf" +{re.escape(noun.group(1))}(?![\w-])", match.string[match.end():], re.I)
+    return again.end() if again else 0
+
+
+def first_sentence(text: str) -> Tuple[str, str]:
+    """A sentence ends before a capital letter, and a title such as "Mr." ends none."""
+    for end in re.finditer(r"[.!?]( +)", text):
+        following, sentence = text[end.end():], text[:end.start() + 1]
+        is_capital = following[:1].lower() != following[:1]
+        if is_capital and not re.search(r"(?<![^\W\d_])(?:Mr|Mrs|Ms|Dr|St)\.$", sentence):
+            return sentence, following
+    return text, ""

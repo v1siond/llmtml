@@ -1,0 +1,259 @@
+"""Translates one file into the text of an instruction file."""
+from __future__ import annotations
+
+import re
+from itertools import groupby
+from typing import List, Optional, Tuple
+
+import markdown
+from markdown import Line, Step, ended
+from names import Names, defined
+from nodes import Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, content, keyword
+from reader import (assignment, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
+                    only_defines, split_condition, statements, title)
+from scope import Scope
+from wording import Wording, known
+
+STEPS_OPENING = ("Carry out these steps in order. Read the condition of a step first: when it is false, skip the step "
+                 "and everything under it. When you can't carry out a step, stop there and report the step and the "
+                 "reason to whoever gave you these instructions.")
+EXCEPTIONS_OPENING = "These are the only cases in which a rule above is not mandatory."
+
+
+class Translator:
+    def __init__(self, names: Names):
+        self._names = names
+        self._wording = Wording(names.own)
+
+    def translate(self, source: Source) -> str:
+        blocks = self._definitions(source) if only_defines(source) else self._program(source)
+        return "\n\n".join([f"# {title(source)}", *blocks]) + "\n"
+
+    # a file of definitions
+
+    def _definitions(self, source: Source) -> List[str]:
+        """The text of a definition may name what its program loads, so a name the file lacks is looked up in the
+        others."""
+        others = Scope(self._names.all_definitions(), only_as_written=True)
+        blocks: List[str] = []
+        for one in source.definitions:
+            scope = others.enter(one, self._names.own[source.path])
+            text = markdown.steps(self._steps(one.entries, scope)) if has_statements(one) else markdown.text(
+                self._text_lines(lines_of_text(one.entries), scope, is_value(one)))
+            blocks += [f"## {one.name}", text]
+        return blocks
+
+    def _text_lines(self, lines: List[Entry], scope: Scope, value: bool = False) -> List[Line]:
+        """Each line with its names replaced, followed by its notes."""
+        found = [self._text_line(line, scope, value) for line in lines]
+        return [written for line, notes in found for written in (line, *notes)]
+
+    def _text_line(self, line: Entry, scope: Scope, value: bool = False) -> Tuple[Line, List[Line]]:
+        notes: List[Line] = []
+        text = self._wording.phrase(line.text, line.node, scope, notes, value=value)
+        return Line(text, self._wording.items(line, scope, notes)), notes
+
+    # a program
+
+    def _program(self, source: Source) -> List[str]:
+        scope = Scope(defined(source), Scope(self._names.inherited(source)))
+        blocks: List[str] = []
+        for _, group in groupby(source.nodes, lambda node: content(node) and node.line):
+            blocks += self._section(list(group), source, scope)
+        return blocks
+
+    def _section(self, nodes: List[Node], source: Source, scope: Scope) -> List[str]:
+        kind = content(nodes[0])
+        if kind is None:
+            check_outside_process(source, nodes)
+            return self._steps_section(nodes, scope)
+        if kind == "process":
+            return self._steps_section(nodes[0].children, scope)
+        return self._content(kind, nodes[0], scope)
+
+    def _content(self, kind: str, node: Node, scope: Scope) -> List[str]:
+        lines = content_lines(node)
+        if kind == "name":
+            return []
+        if kind == "description":
+            return [markdown.text(self._text_lines(lines, scope))]
+        opening = {"rules": lambda: ["## Rules"], "exception": lambda: ["## Exceptions", EXCEPTIONS_OPENING],
+                   "rule": lambda: ["## Rules", *self._rule_opening(node, scope)]}[kind]()
+        return [*opening, markdown.list_with_notes([self._text_line(line, scope) for line in lines])]
+
+    def _rule_opening(self, node: Node, scope: Scope) -> List[str]:
+        if not scope.find("rule"):
+            return ["Follow every rule below at all times."]
+        notes: List[Line] = []
+        text = self._wording.phrase("Each of these is <rule>", node, scope, notes)
+        return [text, markdown.as_list(notes)] if notes else [text]
+
+    def _steps_section(self, nodes: List[Node], scope: Scope) -> List[str]:
+        steps = self._steps(statements(nodes), scope)
+        return ["## Steps", STEPS_OPENING, markdown.steps(steps)] if steps else []
+
+    # statements
+
+    def _steps(self, lines: List[Entry], scope: Scope) -> List[Step]:
+        """The steps of a block. A line can add names to the scope for the lines after it."""
+        steps: List[Step] = []
+        after_if = False
+        for line in lines:
+            if keyword(line.node) == "define":
+                continue
+            loaded = self._names.loaded_at(line.node) if keyword(line.node) == "load" else None
+            if loaded:
+                scope.load(*loaded)
+                continue
+            other = re.fullmatch(r"else(?![\w-]) *(.*)", line.text, re.I) if line.node.type != "plain" else None
+            if other and not after_if:
+                raise LlmtmlError(line.node, "else has no if above it")
+            found = self._statement(line, other.group(1) if other else None, scope)
+            after_if = bool(found) and found[-1].is_condition and found[-1].text != "otherwise"
+            steps += found
+        return steps
+
+    def _statement(self, line: Entry, otherwise: Optional[str], scope: Scope) -> List[Step]:
+        node = line.node
+        if node.type == "plain":
+            return [self._assignment(node, scope)]
+        check_statement(node)
+        head, condition = split_condition(line.text if otherwise is None else otherwise)
+        notes: List[Line] = []
+        words = [f"if {self._wording.condition(condition, node, scope, notes)}"] if condition else []
+        opening = ", ".join([*(["otherwise"] if otherwise is not None else []), *words])
+        steps = self._head(head, line, scope) if head else []
+        block = self._steps(statements(line.children), scope.block())
+        if not steps and not (block and opening):
+            raise LlmtmlError(node, "nothing is carried out here, write the instruction before if or under the tag")
+        if opening:
+            return [Step(opening, notes, steps + block, is_condition=True)]
+        steps[-1].steps += block
+        return steps
+
+    def _head(self, head: str, line: Entry, scope: Scope) -> List[Step]:
+        """The part of a line before its condition: a list that grows, loaded names, or an instruction in words."""
+        node, is_tag = line.node, line.node.type == "tag"
+        add = re.fullmatch(r"add to +([^\W\d_][\w -]*?) *: *(.+)", head, re.I) if is_tag else None
+        if add:
+            return [self._add_to(add.group(1), add.group(2), node, scope)]
+        parts = re.split(r" *, *(?:and +)?| +and +", head, flags=re.I)
+        meanings = [scope.find(part) for part in parts]
+        if all(meaning and not isinstance(meaning, Variable) for meaning in meanings):
+            return [step for part in parts for step in self._carry_out(known(part, node, scope), node, scope)]
+        if is_tag and all(re.fullmatch(r"[\w-]+", part) for part in parts):
+            for part in parts:
+                known(part, node, scope)
+            raise LlmtmlError(node, f"{head} holds a variable, and a variable can't be carried out")
+        process, words = leading_process(head, scope) if is_tag else (None, "")
+        if process:
+            return [self._process_with_words(process, words, node, scope)]
+        notes: List[Line] = []
+        text = self._wording.phrase(head, node, scope, notes)
+        items = [Line(item) for item in self._wording.items(line, scope, notes)]
+        return [Step(text, items + notes)]
+
+    def _process_with_words(self, process: Source, words: str, node: Node, scope: Scope) -> Step:
+        """`<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it."""
+        step, notes = self._carry_out(process, node, scope)[0], []
+        text = self._wording.phrase(words, node, scope, notes)
+        opening = f"carry out {title(process)}"
+        return Step(f"{opening} {text}{step.text[len(opening):]}", notes + step.notes, step.steps)
+
+    def _add_to(self, name: str, item: str, node: Node, scope: Scope) -> Step:
+        notes: List[Line] = []
+        target = known(name, node, scope)
+        if not isinstance(target, Variable):
+            raise LlmtmlError(node, f"{name} is a definition and can't grow, copy it into a list of the program first: "
+                                    f"my_list = {name}")
+        return Step(f"add {self._wording.phrase(item, node, scope, notes, ends=False)} to {target.name}", notes)
+
+    def _carry_out(self, meaning: Meaning, node: Node, scope: Scope) -> List[Step]:
+        """What a name says when a line carries it out."""
+        if scope.is_inside(meaning):
+            raise LlmtmlError(node, f"{node.text} carries itself out without end")
+        if isinstance(meaning, Source):
+            return [self._process_step(meaning, scope)]
+        if not is_value(meaning):
+            return self._steps(meaning.entries, scope.enter(meaning, self._names.own[meaning.node.path]))
+        notes: List[Line] = []
+        return [Step(self._wording.meaning(meaning, node, scope, notes, ends=True), notes)]
+
+    def _process_step(self, process: Source, scope: Scope) -> Step:
+        """One step that holds the description, the rules and the steps of the process."""
+        inner = scope.enter(process, defined(process))
+        step = Step(f"carry out {title(process)}")
+        for node in process.nodes:
+            self._add_part(content(node), node, process, step, inner)
+        return step
+
+    def _add_part(self, kind: Optional[str], node: Node, process: Source, step: Step, scope: Scope) -> None:
+        if kind is None:
+            check_outside_process(process, [node])
+            self._steps(statements([node]), scope)
+        if kind == "process":
+            step.steps += self._steps(statements(node.children), scope)
+        if kind not in ("description", "rules"):
+            return
+        for line, notes in [self._text_line(line, scope) for line in content_lines(node)]:
+            if kind == "rules":
+                step.notes += [Line(f"Rule: {line.text}", line.items), *notes]
+                continue
+            step.text = f"{ended(step.text)} {ended(line.text)}"
+            step.notes += [*(Line(item) for item in line.items), *notes]
+
+    # values
+
+    def _assignment(self, node: Node, scope: Scope) -> Step:
+        name, value = assignment(node) or ("", "")
+        if not name:
+            raise LlmtmlError(node, "an instruction written out as text begins with a dash")
+        if not value:
+            raise LlmtmlError(node, "a map is only proposed in the language, so it has no translation yet")
+        if node.children:
+            raise LlmtmlError(node.children[0], "nothing can be written under a line that sets a value")
+        step = self._value(name, value, node, scope)
+        scope.set(name)
+        return step
+
+    def _value(self, name: str, value: str, node: Node, scope: Scope) -> Step:
+        notes: List[Line] = []
+        in_brackets = re.fullmatch(r"<(.*)>", value)
+        text = (in_brackets.group(1) if in_brackets else value).strip(" ")
+        meaning = scope.find(text)
+        written = re.fullmatch(r"\[(.*)\]", value)
+        items = list_items(meaning) if isinstance(meaning, Definition) else []
+        items = items or ([item.strip(" ") for item in written.group(1).split(",") if item.strip(" ")] if written else [])
+        if items:
+            words = [self._wording.phrase(item, node, scope, notes) for item in items]
+            return Step(f"make a list named {name} with: {', '.join(words)}", notes)
+        if written:
+            return Step(f"make an empty list named {name}")
+        if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
+            return Step(f"do this and keep the result as {name}:", steps=self._carry_out(meaning, node, scope))
+        opening = f"set {name} to the result of this: " if in_brackets and not meaning else f"set {name} to "
+        text = f"<{text}>" if in_brackets and meaning else text
+        return Step(opening + self._wording.phrase(text, node, scope, notes), notes)
+
+
+def check_outside_process(source: Source, nodes: List[Node]) -> None:
+    for node in nodes if is_process(source) else []:
+        if keyword(node) not in ("define", "load"):
+            raise LlmtmlError(node, "in a process file every statement is written under <process>")
+
+
+def check_statement(node: Node) -> None:
+    if content(node):
+        raise LlmtmlError(node, f"<{node.text}> holds content and can't be written among statements")
+    proposed = re.match(r"(?:for each|repeat|return|takes)(?![\w-])", node.text, re.I) if node.type == "tag" else None
+    if proposed:
+        raise LlmtmlError(node, f"'{proposed.group()}' is only proposed in the language, so it has no translation yet")
+
+
+def leading_process(head: str, scope: Scope) -> Tuple[Optional[Source], str]:
+    words = head.split(" ")
+    for count in range(len(words), 0, -1):
+        meaning = scope.find(" ".join(words[:count]))
+        if isinstance(meaning, Source):
+            return meaning, " ".join(words[count:])
+    return None, ""
