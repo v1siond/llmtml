@@ -1,0 +1,234 @@
+// Puts the meaning of a name in place of the name, inside a sentence or a condition.
+//
+// Every function gets the notes of the line so far and adds to them. A note is what a meaning says beyond the
+// sentence that fits in the line.
+import { firstLetter, lower, upper } from './markdown.ts'
+import type { Line } from './markdown.ts'
+import { LlmtmlError, outputPath, trim } from './nodes.ts'
+import type { Definition, Entry, Meaning, NameTable, Node } from './nodes.ts'
+import { hasStatements, isPlaceholder, isValue, linesOfText, listItems, maskQuoted, title } from './reader.ts'
+import { isSame, place } from './scope.ts'
+import type { Scope } from './scope.ts'
+
+const DETERMINERS = 'a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their'
+const WORD = '\\p{L}\\p{N}_'
+const ARTICLE = /^(?:an?|the) +/i
+const TRUTH = /^true (?:when|if) +/i
+const OPERATOR = /( *, *| +(?:and|or) +)/i
+const VALUE_PATTERN = /<(?<brackets>\p{L}[^<>]*)>/gu
+const UNDERSCORED = `(?<underscored>(?<![${WORD}\\/.\\-])\\p{L}[${WORD}\\-]*_[${WORD}\\-]*(?![${WORD}\\/\\-]|\\.[${WORD}]))`
+// One word that follows `if` and is no name. The page on names writes `if exist`.
+const PLAIN_CONDITIONS = ['exist', 'exists']
+
+/** A name found in a text, with the text before and after it. */
+type Match = { whole: string; determiner?: string; brackets?: string; written?: string; before: string; after: string }
+/** Without `ends` something follows the text, so a long meaning is cut to its first sentence. With `value` only a name
+ * in brackets is a name, because the text is a command or a path. */
+type Options = { ends?: boolean; value?: boolean }
+
+export class Wording {
+  #ownOf: (path: string) => NameTable
+
+  /** `ownOf` gives the names of a file, for the definitions written in it. */
+  constructor(ownOf: (path: string) => NameTable) {
+    this.#ownOf = ownOf
+  }
+
+  /** The text with every name replaced. */
+  phrase(text: string, node: Node, scope: Scope, notes: Line[], { ends = true, value = false }: Options = {}): string {
+    const pattern = value ? new RegExp(VALUE_PATTERN) : namePattern(scope)
+    let done = ''
+    let position = 0
+    for (let found = pattern.exec(text); found; found = pattern.exec(text)) {
+      const match = matchOf(found, text)
+      done += text.slice(position, found.index)
+      const words = this.#replacement(match, node, scope, notes, ends)
+      position = found.index + match.whole.length + repeatedNoun(words, match)
+      done += words === match.whole ? words : sentenceCase(words, done)
+      pattern.lastIndex = position
+    }
+    return done + text.slice(position)
+  }
+
+  #replacement(match: Match, node: Node, scope: Scope, notes: Line[], ends: boolean): string {
+    if (!match.written || (!match.brackets && inPath(match, scope))) return match.whole
+    const meaning = known(match.written, node, scope)
+    if (!match.brackets && isPlainWord(meaning, match.written, scope)) return match.whole
+    if (meaning.is === 'variable') return apart(match, `the value of ${meaning.name}`)
+    const isLast = ends && /^[ .!?]*$/.test(match.after)
+    const words = this.meaning(meaning, node, scope, notes, isLast)
+    const cut = match.after || !isLast ? withoutPeriod(words) : words
+    return afterDeterminer(match.determiner, cut, meaning.is === 'definition' && isValue(meaning))
+  }
+
+  /** The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes. */
+  meaning(meaning: Meaning, node: Node, scope: Scope, notes: Line[], ends: boolean): string {
+    if (meaning.is === 'source') return `the process ${title(meaning)} (${outputPath(meaning.path)})`
+    if (meaning.is !== 'definition') return place(meaning)
+    if (scope.isInside(meaning)) throw new LlmtmlError(node, `the definition of ${meaning.name} uses itself`)
+    if (hasStatements(meaning)) {
+      throw new LlmtmlError(
+        node, `${meaning.name} holds statements, so it is used only in a tag that holds nothing but names and a condition`)
+    }
+    const inner = scope.enter(meaning, this.#ownOf(meaning.node.path))
+    const [first, ...others] = linesOfText(meaning.entries)
+    if (isValue(meaning)) {
+      const value = this.phrase(listItems(meaning).join(', ') || first.text, first.node, inner, notes, { value: true })
+      this.#noteKind(meaning.kind, value, scope, notes)
+      return value
+    }
+    if (ends && !others.length && !first.items.length) return this.phrase(first.text, first.node, inner, notes)
+    const [sentence, rest] = firstSentence(first.text)
+    const words = this.phrase(sentence, first.node, inner, notes, { ends: false })
+    if (!isNoted(notes, meaning)) this.#noteRest(meaning, [{ ...first, text: rest }, ...others], inner, notes)
+    return words
+  }
+
+  #noteRest(meaning: Definition, lines: Entry[], inner: Scope, notes: Line[]): void {
+    for (const line of lines.filter(({ text, items }) => text || items.length)) {
+      const words = this.phrase(line.text, line.node, inner, notes)
+      const items = this.items(line, inner, notes)
+      notes.push({ text: trim(`Note: ${words}`), items, place: place(meaning) })
+    }
+  }
+
+  #noteKind(kind: Definition | undefined, words: string, scope: Scope, notes: Line[]): void {
+    if (!kind || isNoted(notes, kind)) return
+    const inner = scope.enter(kind, this.#ownOf(kind.node.path))
+    const lines = linesOfText(kind.entries)
+    const whole = lines.map((line) => this.phrase(line.text, line.node, inner, notes)).join(' ')
+    const items = lines.flatMap((line) => this.items(line, inner, notes))
+    notes.push({ text: `Note: ${words} is ${whole}`, items, place: place(kind) })
+  }
+
+  /** The items of the list under a line, with their names replaced. */
+  items(entry: Entry, scope: Scope, notes: Line[]): string[] {
+    return entry.items.map((item) => this.phrase(item, entry.node, scope, notes))
+  }
+
+  /** The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
+   * statement, such as "this is an order that arrived after closing time". */
+  condition(text: string, node: Node, scope: Scope, notes: Line[]): string {
+    const word = /^(?:not +)?(\p{L}[\p{L}\p{N}_\-]*)$/iu.exec(text)?.[1]
+    if (word && !PLAIN_CONDITIONS.includes(word.toLowerCase())) known(word, node, scope)
+    let position = 0
+    let afterName = false
+    return maskQuoted(text).split(OPERATOR).map((masked, index) => {
+      const part = text.slice(position, position + masked.length)
+      position += masked.length
+      if (index % 2) return part
+      // "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
+      const stated = afterName ? undefined : this.#stated(part, node, scope, notes)
+      afterName = stated === undefined && endsWithName(part, scope)
+      return stated ?? this.phrase(part, node, scope, notes, { ends: false })
+    }).join('')
+  }
+
+  #stated(part: string, node: Node, scope: Scope, notes: Line[]): string | undefined {
+    const truth = /^ *this is +(not +)?an? +(\p{L}[\p{L}\p{N}_ \-]*)$/iu.exec(part)
+    const found = truth ?? /^ *(not +)?<?(\p{L}[\p{L}\p{N}_ \-]*?)>? *$/iu.exec(part)
+    const meaning = found ? scope.find(found[2]) : undefined
+    const no = found?.[1] ? 'not ' : ''
+    if (meaning?.is === 'variable' && !truth) return `${meaning.name} is ${no}true`
+    if (meaning?.is !== 'definition' || isValue(meaning)) return undefined
+    if (truth && !TRUTH.test(meaning.entries[0].text)) return undefined
+    return statement(withoutPeriod(this.meaning(meaning, node, scope, notes, false)), no)
+  }
+}
+
+function namePattern(scope: Scope): RegExp {
+  const words = scope.plainNames().map((name) => name.split('_').map(escape).join('[ _]+')).join('|')
+  const name = words ? `(?<name>(?<![${WORD}\\-])(?:${words})(?![${WORD}\\-]|\\.[${WORD}]))|` : ''
+  return new RegExp(
+    `(?<code>\`[^\`]*\`)|(?:(?<![${WORD}\\-])(?<determiner>${DETERMINERS}) +)?` +
+    `(?:<(?<brackets>\\p{L}[^<>]*)>|${name}${UNDERSCORED})`, 'giu')
+}
+
+const escape = (word: string): string => word.replace(/[\\^$.*+?()[\]{}|]/g, (mark) => `\\${mark}`)
+
+function matchOf(found: RegExpExecArray, text: string): Match {
+  const { determiner, brackets, name, underscored } = found.groups ?? {}
+  const [whole] = found
+  const written = brackets ?? name ?? underscored
+  return { whole, determiner, brackets, written, before: text.slice(0, found.index), after: text.slice(found.index + whole.length) }
+}
+
+/** The meaning of a name, or an error when it has none or more than one. */
+export function known(name: string, node: Node, scope: Scope): Meaning {
+  const meaning = scope.find(name)
+  if (!meaning) throw new LlmtmlError(node, `${name} was never loaded or defined above this line`)
+  if (meaning.is !== 'conflict') return meaning
+  throw new LlmtmlError(node, `${name} has more than one meaning here, load it in this file: ${meaning.places.join(', ')}`)
+}
+
+/** A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may use its
+ * own name as an ordinary word. */
+function isPlainWord(meaning: Meaning, written: string, scope: Scope): boolean {
+  if (meaning.is !== 'definition') return meaning.is === 'variable'
+  const [closest] = scope.inside
+  return (closest !== undefined && isSame(closest, meaning)) || (isPlaceholder(meaning) && !written.includes('_'))
+}
+
+/** A word of a path is left alone. `accept/reject` is no path, because each side is a name. */
+function inPath(match: Match, scope: Scope): boolean {
+  const first = (match.before + match.whole).split(' ').at(-1) ?? ''
+  const word = (first + match.after.split(' ')[0]).replace(/^[.,:;?!"'()]+|[.,:;?!"'()]+$/g, '')
+  return word.includes('/') && !word.split('/').every((part) => scope.find(part))
+}
+
+/** Keeps a value apart from the letters it is written against, as in <attempts>-file. */
+function apart(match: Match, words: string): string {
+  const determiner = match.determiner ? `${match.determiner} ` : ''
+  const isJoined = /[\p{L}\p{N}_\/\-]$/u.test(match.before + determiner) || /^[\p{L}\p{N}_\/\-]/u.test(match.after)
+  return determiner + (isJoined ? `(${words})` : words)
+}
+
+const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))
+
+const withoutPeriod = (words: string): string => words.replace(/\.+$/, '')
+
+function statement(words: string, no: string): string {
+  if (TRUTH.test(words)) return (no ? 'it is not true that ' : '') + words.replace(TRUTH, '')
+  return ARTICLE.test(words) ? `this is ${no}${firstLetter(words, lower)}` : no + words
+}
+
+function endsWithName(part: string, scope: Scope): boolean {
+  const words = trim(part).split(' ')
+  return [1, 2, 3].some((count) => scope.find(words.slice(-count).join(' '))?.is === 'definition')
+}
+
+function afterDeterminer(determiner: string | undefined, words: string, value: boolean): string {
+  if (!determiner) return words
+  if (value) return `${determiner} ${words}`
+  if (!/^an?$/i.test(determiner)) return `${determiner} ${words.replace(ARTICLE, '')}`
+  const fitting = /^[aeiou]/i.test(words) ? 'an' : 'a'
+  const opened = ARTICLE.test(words) || TRUTH.test(words) ? words : `${fitting} ${words}`
+  return firstLetter(opened, determiner.startsWith('A') ? upper : lower)
+}
+
+/** A sentence opens with a capital. An article that opened a definition loses its own in the middle of one. */
+function sentenceCase(words: string, done: string): string {
+  const before = trim(done)
+  if (!before) return words
+  if (/[.!?]$/.test(before)) return firstLetter(words, upper)
+  return ARTICLE.test(words) ? firstLetter(words, lower) : words
+}
+
+/** `cook helper`, with cook as "a helper that ...", says helper once. */
+function repeatedNoun(words: string, match: Match): number {
+  const noun = /^[\p{L}\p{N}_]+ +([\p{L}\p{N}_]+) +that(?![\p{L}\p{N}_])/u.exec(words)?.[1]
+  if (!noun || words === match.whole) return 0
+  return new RegExp(`^ +${escape(noun)}(?![${WORD}\\-])`, 'iu').exec(match.after)?.[0].length ?? 0
+}
+
+/** A sentence ends before a capital letter, and a title such as "Mr." ends none. */
+function firstSentence(text: string): [string, string] {
+  for (const end of text.matchAll(/[.!?]( +)/g)) {
+    const following = text.slice(end.index + end[0].length)
+    const sentence = text.slice(0, end.index + 1)
+    const [first = ''] = following
+    const isTitle = /(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u.test(sentence)
+    if (first.toLowerCase() !== first && !isTitle) return [sentence, following]
+  }
+  return [text, '']
+}
