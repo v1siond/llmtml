@@ -11,8 +11,8 @@ defmodule Llmtml.Command do
          {:ok, folder} <- Folder.read(source, trigger_paths),
          :ok <- check_targets(folder),
          {:ok, names} <- Names.resolve(folder),
-         {:ok, files} <- translate(folder, names) do
-      Enum.each(files, &write(output, &1))
+         {:ok, files} <- translate(folder, names),
+         :ok <- write_all(files, output) do
       {:ok, printed(length(files), folder.left_out)}
     else
       {:error, messages} -> {:error, messages |> List.wrap() |> Enum.uniq() |> Enum.map_join(&"#{&1}\n")}
@@ -35,7 +35,7 @@ defmodule Llmtml.Command do
   defp arguments([], _folders, _paths), do: {:error, @usage}
 
   defp check_folders(source, output) do
-    [inside, outside] = Enum.map([source, output], &(Path.expand(&1) <> "/"))
+    [inside, outside] = Enum.map([source, output], &(String.trim_trailing(Path.expand(&1), "/") <> "/"))
 
     cond do
       not File.dir?(source) ->
@@ -78,10 +78,16 @@ defmodule Llmtml.Command do
     error in Error -> {:error, error.message}
   end
 
-  defp write(output, {path, text}) do
+  # Stops at the first file that can't be written.
+  defp write_all(files, output), do: Enum.find_value(files, :ok, &write(&1, output))
+
+  defp write({path, text}, output) do
     target = Path.join(output, path)
     File.mkdir_p!(Path.dirname(target))
     File.write!(target, text)
+    nil
+  rescue
+    File.Error -> {:error, "#{path} can't be written in #{output}"}
   end
 
   defp printed(count, left_out) do

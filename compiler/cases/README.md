@@ -1,6 +1,6 @@
 # The shared cases
 
-Every compiler runs these cases, so they all have to write the same bytes and print the same errors. The programs are about a small restaurant that doesn't exist.
+Every compiler runs these cases, so they all have to write the same bytes and print the same errors. The programs are about a bookshop and a small restaurant that don't exist.
 
 Each folder is one case:
 
@@ -11,7 +11,9 @@ Each folder is one case:
 
 Each test runs the command twice in the folder of the case. The second run can't change anything.
 
-Start with `kitchen`. It shows the whole language in one folder: names, conditions, statements, processes and rules. You can read each file of its `source` next to the file with the same name in `expected`.
+Start with `example`. It has three files about a bookshop that checks an order. You can read each file of its `source` next to the file with the same name in `expected`. Then `kitchen` shows the whole language in one folder: names, conditions, statements, processes and rules.
+
+`values-that-last` shows that a value set inside a block is still read after it.
 
 In the cases with errors, each file of the source has one mistake and is named after it. You can read all the messages together in `printed.txt`.
 
