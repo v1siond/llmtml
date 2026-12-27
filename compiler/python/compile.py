@@ -30,10 +30,17 @@ def run(arguments: List[str]) -> str:
     stop_on(names.errors)
     files = translate(folder, names)
     for path, text in files:
-        target = Path(output, path)
+        write(output, path, text)
+    return printed(len(files), folder.left_out)
+
+
+def write(output: str, path: str, text: str) -> None:
+    target = Path(output, path)
+    try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(text.encode("utf-8"))
-    return printed(len(files), folder.left_out)
+    except OSError:
+        raise Stop(f"{path} can't be written in {output}")
 
 
 def read_arguments(arguments: List[str]) -> Tuple[str, str, Dict[str, str]]:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os, re
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from nodes import LlmtmlError, Source
@@ -33,7 +33,8 @@ class Folder:
 
     def _add(self, path: str) -> None:
         try:
-            text = (self.root / path).read_bytes().decode("utf-8").lstrip("\ufeff")
+            text = (self.root / path).read_bytes().decode("utf-8")
+            text = text[1:] if text.startswith("\ufeff") else text
             if path.endswith(".md") and not is_llmtml(text):
                 self.left_out.append(path)
                 return
@@ -54,13 +55,26 @@ class Folder:
         """Finds what the path of a load names. The first part may be a name that the trigger gives. Its folder
         comes from `--path`, and without one `<word>_folder_path` is the folder `<word>`. What isn't in that folder
         is looked up from the source folder."""
-        path = path.strip("/")
+        path = clean(path)
         first, _, rest = path.partition("/")
         ending = re.fullmatch(r"(.+)_folder_path", first)
         named = self._trigger_paths.get(first) or (ending.group(1) if ending else None)
         is_given = named is not None and not self._exists(first)
-        choices = [str(PurePosixPath(named, rest)), rest] if is_given else [path]
+        choices = [clean(f"{named}/{rest}"), rest] if is_given else [path]
         return next((choice for choice in choices if choice and self._exists(choice)), None)
 
     def _exists(self, path: str) -> bool:
-        return (self.root / path).exists()
+        """A path that leads out of the source folder names nothing in it."""
+        return not path.startswith("..") and (self.root / path).exists()
+
+
+def clean(path: str) -> str:
+    """The path without empty parts, `.` and `..`. We do it ourselves, because each language cleans a path in its own
+    way."""
+    parts: List[str] = []
+    for part in path.split("/"):
+        if part == ".." and parts and parts[-1] != "..":
+            parts.pop()
+            continue
+        parts += [part] if part not in ("", ".") else []
+    return "/".join(parts)

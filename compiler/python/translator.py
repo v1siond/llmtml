@@ -127,7 +127,7 @@ class Translator:
         words = [f"if {self._wording.condition(condition, node, scope, notes)}"] if condition else []
         opening = ", ".join([*(["otherwise"] if otherwise is not None else []), *words])
         steps = self._head(head, line, scope) if head else []
-        block = self._steps(statements(line.children), scope.block())
+        block = self._steps(statements(line.children), scope)
         if not steps and not (block and opening):
             raise LlmtmlError(node, "nothing is carried out here, write the instruction before if or under the tag")
         if opening:
@@ -144,7 +144,8 @@ class Translator:
         parts = AND.split(head)
         meanings = [scope.find(part) for part in parts]
         if all(meaning and not isinstance(meaning, Variable) for meaning in meanings):
-            return [step for part in parts for step in self._carry_out(known(part, node, scope), node, scope)]
+            found = [known(part, node, scope) for part in parts]
+            return [step for meaning in found for step in self._carry_out(meaning, node, scope)]
         if is_tag and all(re.fullmatch(r"[\w-]+", part) for part in parts):
             for part in parts:
                 known(part, node, scope)
@@ -159,8 +160,9 @@ class Translator:
 
     def _process_with_words(self, process: Source, words: str, node: Node, scope: Scope) -> Step:
         """`<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it."""
-        step, notes = self._carry_out(process, node, scope)[0], []
+        notes: List[Line] = []
         text = self._wording.phrase(words, node, scope, notes)
+        step = self._carry_out(process, node, scope)[0]
         opening = f"carry out {title(process)}"
         return Step(f"{opening} {text}{step.text[len(opening):]}", notes + step.notes, step.steps)
 
@@ -179,7 +181,10 @@ class Translator:
         if isinstance(meaning, Source):
             return [self._process_step(meaning, scope)]
         if not is_value(meaning):
-            return self._steps(meaning.entries, scope.enter(meaning, self._names.own[meaning.node.path]))
+            inner = scope.enter(meaning, self._names.own[meaning.node.path])
+            steps = self._steps(meaning.entries, inner)
+            scope.leave(inner)
+            return steps
         notes: List[Line] = []
         return [Step(self._wording.meaning(meaning, node, scope, notes, ends=True), notes)]
 
@@ -189,6 +194,7 @@ class Translator:
         step = Step(f"carry out {title(process)}")
         for node in process.nodes:
             self._add_part(content(node), node, process, step, inner)
+        scope.leave(inner)
         return step
 
     def _add_part(self, kind: Optional[str], node: Node, process: Source, step: Step, scope: Scope) -> None:

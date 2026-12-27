@@ -7,8 +7,8 @@ from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Tuple
 
 from folder import Folder
-from nodes import Definition, LlmtmlError, Meaning, Node, Source, Variable, key, walk
-from reader import assignment, content_of, file_name, is_process, load_parts, only_defines, title
+from nodes import Definition, LlmtmlError, Meaning, Node, Source, Variable, content, key, keyword, walk
+from reader import assignment, file_name, is_process, load_parts, only_defines, title
 from scope import is_same, merge, place
 
 
@@ -97,8 +97,19 @@ class Names:
             if not any(isinstance(meaning, Source) and meaning.path == source.path for meaning in own.values()):
                 continue
             around = self.inherited(program, (source.path, *seen))
-            names = merge(names, {**around, **self._brought(own), **variables(program), **own})
+            names = merge(names, {**around, **self._brought(own), **self._variables(program, (source.path,)), **own})
         return names
+
+    def _variables(self, source: Source, seen: Tuple[str, ...]) -> Dict[str, Meaning]:
+        """What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all
+        of it."""
+        found: Dict[str, Meaning] = {}
+        for _, meaning in sorted(self.own[source.path].items(), key=lambda item: item[0]):
+            if isinstance(meaning, Source) and meaning.path not in seen:
+                found.update(self._variables(meaning, (source.path, *seen)))
+            if isinstance(meaning, Definition):
+                found.update(assigned([meaning.node]))
+        return {**found, **assigned(source.nodes)}
 
     def all_definitions(self) -> Dict[str, Meaning]:
         """Every definition of the files that only define names, for a text that names what its program loads."""
@@ -113,6 +124,16 @@ def defined(source: Source) -> Dict[str, Meaning]:
     return {key(one.name): one for one in source.definitions}
 
 
-def variables(source: Source) -> Dict[str, Meaning]:
-    lines = [*source.nodes, *(child for node in content_of(source, "process") for child in node.children)]
-    return {key(found[0]): Variable(found[0]) for found in map(assignment, lines) if found}
+def assigned(nodes: List[Node]) -> Dict[str, Meaning]:
+    lines = [assignment(line) for node in nodes for line in carried_out(node)]
+    return {key(found[0]): Variable(found[0]) for found in lines if found}
+
+
+def carried_out(node: Node) -> List[Node]:
+    """The plain lines that can set a value. A plain line under a dash or a definition is text, so it sets nothing."""
+    if node.type == "plain":
+        return [node]
+    if content(node) not in (None, "process"):
+        return []
+    is_block = node.type == "tag" and keyword(node) != "define"
+    return [found for child in node.children if is_block or child.type != "plain" for found in carried_out(child)]

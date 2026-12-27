@@ -186,7 +186,7 @@ def split_condition(text: str) -> Tuple[str, str]:
     found = IF.search(mask_quoted(text))
     if not found:
         return text.strip(" "), ""
-    return text[:found.start()].strip(" "), text[found.end():].strip(" ").rstrip("?").strip(" ")
+    return text[:found.start()].strip(" "), text[found.end():].strip(" ").rstrip(" ?:")
 
 
 def mask_quoted(text: str) -> str:
@@ -252,7 +252,8 @@ def is_process(source: Source) -> bool:
 
 def title(source: Source) -> str:
     """The name the file gives itself, or its file name."""
-    return " ".join(e.text for node in content_of(source, "name") for e in entries(node)) or file_name(source)
+    names = [" ".join([line.text, *line.items]) for node in content_of(source, "name") for line in entries(node)]
+    return " ".join(names).strip(" ") or file_name(source)
 
 
 def file_name(source: Source) -> str:

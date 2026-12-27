@@ -10,7 +10,7 @@ from nodes import Conflict, Definition, Meaning, Source, Variable, key
 @dataclass
 class Scope:
     """`names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what
-    the block has set. `inside` lists the definitions and processes the text is written in, the closest one first.
+    has been set so far. `inside` lists the definitions and processes the text is written in, the closest one first.
     In a scope with `only_as_written`, a name is found only in brackets or with an underscore."""
     names: Dict[str, Meaning]
     outer: Optional["Scope"] = None
@@ -23,9 +23,10 @@ class Scope:
         """The scope of a text that is written in another place and used here."""
         return Scope(dict(names), self, (meaning, *self.inside))
 
-    def block(self) -> "Scope":
-        """A name that is loaded in a block stays to the end of the file, a variable doesn't."""
-        return Scope(self.names, self.outer, self.inside, self.brought, dict(self.variables))
+    def leave(self, inner: "Scope") -> None:
+        """Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
+        A name that the file has itself keeps its meaning."""
+        self.variables.update({name: one for name, one in inner.variables.items() if name not in self.names})
 
     def load(self, names: Dict[str, Meaning], brought: Dict[str, Meaning]) -> None:
         self.names.update(names)
