@@ -9,7 +9,7 @@ Each folder is one case:
 - `printed.txt` is what the command prints.
 - `arguments.txt` holds the arguments, one in each line, when a case needs its own. `{output}` is the folder the test makes. Without this file the arguments are `source` and that folder.
 
-Each test runs the command twice in the folder of the case, and the second run can't change anything.
+Each test runs the command twice in the folder of the case. The second run can't change anything.
 
 Start with `kitchen`. It shows the whole language in one folder: names, conditions, statements, processes and rules. You can read each file of its `source` next to the file with the same name in `expected`.
 

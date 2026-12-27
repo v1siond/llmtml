@@ -6,7 +6,7 @@ Elixir is the reference. We decide every rule of the language there first. A com
 
 ## How to call it
 
-You need Elixir 1.15 or later, and nothing else has to be installed. Go into `compiler/elixir` and give the command the folder that holds your programs and the folder it should write to:
+You need Elixir 1.15 or later. Nothing else has to be installed. Go into `compiler/elixir` and give the command the folder that holds your programs and the folder it should write to:
 
 ```
 mix llmtml.compile ../../programs ../../instructions
@@ -110,7 +110,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### Conditions
 
-11. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file, and that is what the example in `variables.md` means.
+11. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file. That's what the example in `variables.md` means.
 12. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
 13. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither.
 14. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
@@ -133,7 +133,7 @@ All our compilers have to read a file the same way, so we fixed this too. For us
 
 ## How the Elixir compiler works
 
-We split the work in three stages, and each one stops the run when it finds mistakes. First `Folder` and `Reader` read every file into lines and definitions. Then `Names` looks up every load statement. At the end `Translator` writes each file: it asks `Scope` what a name means in that line, `Wording` puts the meaning in the sentence and `Markdown` writes the lists.
+We split the work in three stages. Each one stops the run when it finds mistakes. First `Folder` and `Reader` read every file into lines and definitions. Then `Names` looks up every load statement. At the end `Translator` writes each file: it asks `Scope` what a name means in that line, `Wording` puts the meaning in the sentence and `Markdown` writes the lists.
 
 The syntax highlight in `vscode/` reads one line at a time and doesn't know what a block or a name is, so we couldn't build on it. We kept its rule for `<` and `>`: with a space on both sides they compare two values.
 
