@@ -60,7 +60,7 @@ export class Wording {
     if (!match.written || (!match.brackets && inPath(match, scope))) return match.whole
     const meaning = known(match.written, node, scope)
     if (!match.brackets && isPlainWord(meaning, match.written, scope)) return match.whole
-    if (meaning.is === 'variable') return apart(match, `the value of ${meaning.name}`)
+    if (meaning.is === 'variable') return afterDeterminer(match.determiner, apart(match, `the value of ${meaning.name}`), false)
     const isLast = ends && /^[ .!?]*$/.test(match.after)
     const words = this.meaning(meaning, node, scope, notes, isLast)
     const cut = match.after || !isLast ? withoutPeriod(words) : words
@@ -169,12 +169,13 @@ export function known(name: string, node: Node, scope: Scope): Meaning {
   throw new LlmtmlError(node, `${name} has more than one meaning here, load it in this file: ${meaning.places.join(', ')}`)
 }
 
-/** A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition may use its
- * own name as an ordinary word. */
+/** A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or a process
+ * may use its own name as an ordinary word. */
 function isPlainWord(meaning: Meaning, written: string, scope: Scope): boolean {
-  if (meaning.is !== 'definition') return meaning.is === 'variable'
+  if (meaning.is === 'variable') return true
   const [closest] = scope.inside
-  return (closest !== undefined && isSame(closest, meaning)) || (isPlaceholder(meaning) && !written.includes('_'))
+  const isOwn = closest !== undefined && isSame(closest, meaning)
+  return isOwn || (meaning.is === 'definition' && isPlaceholder(meaning) && !written.includes('_'))
 }
 
 /** A word of a path is left alone. `accept/reject` is no path, because each side is a name. */
@@ -186,9 +187,8 @@ function inPath(match: Match, scope: Scope): boolean {
 
 /** Keeps a value apart from the letters it is written against, as in <attempts>-file. */
 function apart(match: Match, words: string): string {
-  const determiner = match.determiner ? `${match.determiner} ` : ''
-  const isJoined = /[\p{L}\p{N}_\/\-]$/u.test(match.before + determiner) || /^[\p{L}\p{N}_\/\-]/u.test(match.after)
-  return determiner + (isJoined ? `(${words})` : words)
+  const isJoinedBefore = !match.determiner && /[\p{L}\p{N}_\/\-]$/u.test(match.before)
+  return isJoinedBefore || /^[\p{L}\p{N}_\/\-]/u.test(match.after) ? `(${words})` : words
 }
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))

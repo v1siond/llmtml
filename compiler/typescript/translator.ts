@@ -64,7 +64,7 @@ export class Translator {
   // a program
 
   #program(source: Source): string[] {
-    const scope = new Scope(defined(source), new Scope(this.#names.inherited(source)))
+    const scope = new Scope(defined(source), new Scope(this.#names.inherited(source)), [source])
     return sections(source.nodes).flatMap((nodes) => this.#section(nodes, source, scope))
   }
 
@@ -113,7 +113,7 @@ export class Translator {
         scope.load(names.loaded, names.brought)
         continue
       }
-      const other = line.node.type === 'plain' ? null : ELSE.exec(line.text)
+      const other = ['plain', 'set'].includes(line.node.type) ? null : ELSE.exec(line.text)
       if (other && !afterIf) throw new LlmtmlError(line.node, 'else has no if above it')
       const found = this.#statement(line, other?.[1], scope)
       const last = found.at(-1)
@@ -125,7 +125,7 @@ export class Translator {
 
   #statement(line: Entry, otherwise: string | undefined, scope: Scope): Step[] {
     const { node } = line
-    if (node.type === 'plain') return [this.#assignment(node, scope)]
+    if (['plain', 'set'].includes(node.type)) return [this.#assignment(node, scope)]
     checkStatement(node)
     const [head, condition] = splitCondition(otherwise ?? line.text)
     const notes: Line[] = []

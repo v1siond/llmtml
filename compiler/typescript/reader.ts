@@ -15,6 +15,7 @@ const IF = new RegExp(`(?<![\\p{L}\\p{N}_\\-])${anyCase('if')}(?![\\p{L}\\p{N}_\
 
 export function read(path: string, text: string): Source {
   const nodes = tree(lines(text).flatMap((line, index) => nodeOf(path, index + 1, line)))
+  nodes.forEach(findValues)
   nodes.forEach(checkContent)
   return { is: 'source', path, nodes, definitions: definitions(nodes) }
 }
@@ -98,6 +99,27 @@ function listLength(nodes: Node[], start: number): number {
   if (nodes[start]?.type !== 'plain' || nodes[start].text !== '[') return 0
   const end = nodes.findIndex((node, index) => index > start && (node.type !== 'plain' || node.text === ']'))
   return nodes[end]?.type === 'plain' ? end - start + 1 : 0
+}
+
+/** Finds the lines that set a value inside an action. An action is a definition with a dash or a tag, and in any other
+ * definition such a line is text. */
+function findValues(node: Node): void {
+  if (![undefined, 'process'].includes(content(node))) return
+  if (node.type === 'dash') checkValues(node)
+  const isAction = keyword(node) === 'define' && !node.children.every(isPlain)
+  for (const child of node.children) {
+    if (isAction && assignment(child)) child.type = 'set'
+    findValues(child)
+  }
+}
+
+function checkValues(node: Node): void {
+  let inList = false
+  for (const line of withPlainLines(node).slice(1)) {
+    if (line.text === '[' || line.text === ']') inList = line.text === '['
+    if (inList || !/^\p{L}[\p{L}\p{N}_\-]* *=(?!=)/u.test(line.text)) continue
+    throw new LlmtmlError(line, 'name = value sets nothing under a line with a dash, write it in the column of that dash')
+  }
 }
 
 function definitions(nodes: Node[]): Definition[] {
@@ -204,7 +226,7 @@ function loadItem(text: string): [string, string | undefined] {
 
 /** The name and the value of `name = value`. */
 export function assignment(node: Node): [string, string] | undefined {
-  const parts = node.type === 'plain' ? /^(\p{L}[\p{L}\p{N}_ \-]*?) *=(?!=) *(.*)$/su.exec(node.text) : null
+  const parts = ['plain', 'set'].includes(node.type) ? /^(\p{L}[\p{L}\p{N}_ \-]*?) *=(?!=) *(.*)$/su.exec(node.text) : null
   return parts ? [parts[1], parts[2]] : undefined
 }
 
@@ -225,10 +247,10 @@ export function listItems(one: Definition): string[] {
   return items.filter((item) => isList && item)
 }
 
-/** Says whether it holds statements of its own: a tag, or a condition with a block under it. They don't fit inside
+/** Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit inside
  * a sentence, so such a definition is only carried out. */
 export const hasStatements = (one: Definition): boolean =>
-  one.entries.some((line) => line.node.type === 'tag' || (line.children.length > 0 && splitCondition(line.text)[1] !== ''))
+  one.entries.some((line) => ['tag', 'set'].includes(line.node.type) || (line.children.length > 0 && splitCondition(line.text)[1] !== ''))
 
 // files
 
