@@ -1,10 +1,10 @@
 # Proposed constructs
 
-The constructs on this page are proposed. No program uses them yet, and their syntax may change.
+We propose the constructs on this page. No program uses them yet, and their syntax may change.
 
 ### Map
 
-A map is a list in which every item has a key.
+A map is a list where every item has a key.
 
 ```
 name =
@@ -25,7 +25,7 @@ Executes a block once for every item of a [list](lists.md).
 
 ### repeat
 
-Executes a block until a condition is true. The highest number of rounds is required, so that a program always ends.
+Executes a block until a condition is true. We must write the highest number of rounds, so a program always ends.
 
 ```
 <repeat until condition, at most N times>
@@ -36,7 +36,7 @@ Executes a block until a condition is true. The highest number of rounds is requ
 
 ### Process inputs and result
 
-A [process](processes.md) states the values it takes and gives a value back. A process that returns a value leaves the program running.
+A [process](processes.md) states the values it takes and gives a value back. When a process returns a value, the program keeps running.
 
 ```
 <takes>
