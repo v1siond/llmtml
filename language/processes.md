@@ -18,7 +18,7 @@ load-statements              any number of load statements
 
 ### Explanation
 
-We introduce a process in a program with a [load](load.md) statement, and we execute it with a tag that begins with its name.
+We introduce a process in a program with a [load](load.md) statement. Then we write a tag that begins with its name, and the agent executes the process there.
 
 ```
 <name>
