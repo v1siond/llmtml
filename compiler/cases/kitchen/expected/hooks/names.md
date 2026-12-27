@@ -29,3 +29,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 17. If it is tuesday: write the bill for the kitchen.
     - Note: close the book
 18. Begin with a wash with cold water.
+19. Leave the basket with these things at the door.
+    - Note: this list goes with it:
+        - lemons
+        - mint

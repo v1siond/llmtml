@@ -27,3 +27,10 @@
 <define hand-wash>
   - a wash with cold water
 - begin with a hand-wash
+<define basket>
+  - a basket with these things:
+  [
+    lemons,
+    mint
+  ]
+- leave the basket at the door
