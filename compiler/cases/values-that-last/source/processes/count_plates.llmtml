@@ -5,3 +5,5 @@
     <if the waiter is back>
       plates = 12
   - write <plates> in the book
+  # the name of this process, as ordinary words
+  - count plates again if one is missing
