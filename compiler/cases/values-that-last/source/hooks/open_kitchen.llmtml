@@ -1,0 +1,11 @@
+<Hook Name>
+  - open the kitchen
+<load retry_order, prepare, formula from shared/actions.md>
+<load serve from processes>
+# an action is part of this program, and so is an action that it carries out
+<retry_order>
+- write <attempts> in the book
+<prepare>
+- thank <names>
+- write the formula on the wall
+<serve>

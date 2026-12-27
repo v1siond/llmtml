@@ -126,25 +126,38 @@ defmodule Llmtml.Names do
       known ->
         own = names.own[program.path]
         around = names |> inherited(program, [source.path | seen]) |> Map.merge(brought(names, own))
-        Scope.merge(known, around |> Map.merge(variables(names, program, [source.path])) |> Map.merge(own))
+        Scope.merge(known, around |> Map.merge(variables(names, program, source)) |> Map.merge(own))
     end
   end
 
   defp loads?(names, program, source),
     do: Enum.any?(names.own[program.path], &match?({_, %Source{path: path}} when path == source.path, &1))
 
-  # What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all of it.
-  defp variables(names, source, seen) do
-    loaded = for {_key, meaning} <- Enum.sort_by(names.own[source.path], &elem(&1, 0)), do: meaning
-    set = Enum.map(loaded, &set_by(&1, names, [source.path | seen]))
-    Enum.reduce(set ++ [assigned(source.nodes)], %{}, &Map.merge(&2, &1))
+  # What a program sets, itself or in the files it loads from. We can't know the order from here, so a process knows
+  # all of it.
+  defp variables(names, program, process) do
+    paths = names |> reached([program.path], [process.path]) |> List.delete(program.path) |> Enum.sort()
+    sources = Enum.map(paths, &Folder.source(names.folder, &1)) ++ [program]
+    Enum.reduce(sources, %{}, &Map.merge(&2, assigned(&1.nodes)))
   end
 
-  defp set_by(%Source{path: path} = process, names, seen),
-    do: if(path in seen, do: %{}, else: variables(names, process, seen))
+  defp reached(_names, [], _seen), do: []
 
-  defp set_by(%Definition{node: node}, _names, _seen), do: assigned([node])
-  defp set_by(_meaning, _names, _seen), do: %{}
+  defp reached(names, paths, seen) do
+    seen = paths ++ seen
+
+    next =
+      for path <- paths,
+          {_key, meaning} <- names.own[path] || %{},
+          from = written_in(meaning),
+          from not in seen,
+          do: from
+
+    paths ++ reached(names, Enum.uniq(next), seen)
+  end
+
+  defp written_in(%Source{path: path}), do: path
+  defp written_in(%Definition{node: node}), do: node.path
 
   defp assigned(nodes) do
     for node <- Enum.flat_map(nodes, &carried_out/1), {name, _value} <- [Reader.assignment(node)], into: %{} do
@@ -153,7 +166,7 @@ defmodule Llmtml.Names do
   end
 
   # A plain line under a dash or a definition is text, so it sets nothing.
-  defp carried_out(%{type: :plain} = node), do: [node]
+  defp carried_out(%{type: type} = node) when type in [:plain, :set], do: [node]
 
   defp carried_out(node) do
     block =
