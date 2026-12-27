@@ -1,4 +1,4 @@
 source
 {output}
 --path
-common=shared
+common=./shared/../shared/

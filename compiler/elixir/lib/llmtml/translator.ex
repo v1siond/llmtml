@@ -165,14 +165,14 @@ defmodule Llmtml.Translator do
     check_statement(node)
     {head, condition} = Reader.split_condition(otherwise || entry.text)
     {opening, notes} = opening(condition, otherwise != nil, node, scope, names)
-    steps = if head == "", do: [], else: head(head, entry, scope, names)
-    {block, inner} = entry.children |> Reader.statements() |> steps(scope, names)
+    {steps, scope} = if head == "", do: {[], scope}, else: head(head, entry, scope, names)
+    {block, scope} = entry.children |> Reader.statements() |> steps(scope, names)
 
     if steps == [] and (block == [] or opening == "") do
       raise Error, {node, "nothing is carried out here, write the instruction before if or under the tag"}
     end
 
-    {with_opening(opening, notes, steps, block), Scope.leave(scope, inner)}
+    {with_opening(opening, notes, steps, block), scope}
   end
 
   defp check_statement(node) do
@@ -210,27 +210,28 @@ defmodule Llmtml.Translator do
   end
 
   defp head_form([_, list, item], _type, _parts, _meanings, {_head, entry, scope, names}),
-    do: [add_to(Wording.known(list, entry.node, scope), list, item, entry.node, scope, names)]
+    do: {[add_to(Wording.known(list, entry.node, scope), list, item, entry.node, scope, names)], scope}
 
   defp head_form(nil, type, parts, meanings, {head, entry, scope, names} = context) do
     can_run = Enum.all?(meanings, &(&1 != nil and not match?({:variable, _}, &1)))
     only_words = Enum.all?(parts, &(&1 =~ ~r/^[\p{L}\p{N}_-]+$/u))
 
     cond do
-      can_run -> Enum.flat_map(parts, &carry_out(Wording.known(&1, entry.node, scope), entry.node, scope, names))
+      can_run -> carry_out_all(parts, entry.node, scope, names)
       type == :tag and only_words -> refuse(parts, context)
-      type == :tag and leading_process(head, scope) != nil -> [process_with_words(head, entry, scope, names)]
-      true -> [in_words(head, entry, scope, names)]
+      type == :tag and leading_process(head, scope) != nil -> process_with_words(head, entry, scope, names)
+      true -> {[in_words(head, entry, scope, names)], scope}
     end
   end
 
   # `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it.
   defp process_with_words(head, entry, scope, names) do
     {process, words} = leading_process(head, scope)
-    [step] = carry_out(process, entry.node, scope, names)
     {text, notes} = Wording.phrase(words, entry.node, scope, names, [])
+    {[step], scope} = carry_out(process, entry.node, scope, names)
     title = "carry out #{Source.title(process)}"
-    %{step | text: String.replace_prefix(step.text, title, "#{title} #{text}"), notes: notes ++ step.notes}
+    step = %{step | text: String.replace_prefix(step.text, title, "#{title} #{text}"), notes: notes ++ step.notes}
+    {[step], scope}
   end
 
   defp leading_process(head, scope) do
@@ -267,19 +268,29 @@ defmodule Llmtml.Translator do
            "#{written} is a definition and can't grow, copy it into a list of the program first: my_list = #{written}"}
   end
 
-  # What a name says when a line carries it out.
+  defp carry_out_all(parts, node, scope, names) do
+    parts
+    |> Enum.map(&Wording.known(&1, node, scope))
+    |> Enum.flat_map_reduce(scope, &carry_out(&1, node, &2, names))
+  end
+
+  # What a name says when a line carries it out, and the scope with the values it sets.
   defp carry_out(meaning, node, scope, names) do
     if Scope.inside?(scope, meaning), do: raise(Error, {node, "#{node.text} carries itself out without end"})
     run(meaning, node, scope, names)
   end
 
-  defp run(%Source{} = process, _node, scope, names), do: [process_step(process, scope, names)]
+  defp run(%Source{} = process, _node, scope, names), do: process_step(process, scope, names)
 
   defp run(definition, node, scope, names) do
     if Definition.value?(definition),
-      do: value_step(definition, node, scope, names),
-      else:
-        definition.entries |> steps(Scope.enter(scope, definition, names.own[definition.node.path]), names) |> elem(0)
+      do: {value_step(definition, node, scope, names), scope},
+      else: action_steps(definition, scope, names)
+  end
+
+  defp action_steps(definition, scope, names) do
+    {steps, inner} = steps(definition.entries, Scope.enter(scope, definition, names.own[definition.node.path]), names)
+    {steps, Scope.leave(scope, inner)}
   end
 
   defp value_step(definition, node, scope, names) do
@@ -291,12 +302,12 @@ defmodule Llmtml.Translator do
   defp process_step(process, scope, names) do
     inner = Scope.enter(scope, process, Names.defined(process))
 
-    {step, _scope} =
+    {step, inner} =
       Enum.reduce(process.nodes, {step("carry out #{Source.title(process)}"), inner}, fn node, {step, scope} ->
         add_part(Node.content(node), node, process, step, scope, names)
       end)
 
-    step
+    {[step], Scope.leave(scope, inner)}
   end
 
   defp add_part(nil, node, process, step, scope, names) do
@@ -350,8 +361,8 @@ defmodule Llmtml.Translator do
     items = value_items(meaning, value)
     form = value_form(items, meaning, instruction)
 
-    {[set(form, name, items || String.trim(instruction || value, " "), meaning, {node, scope, names})],
-     Scope.set(scope, name)}
+    {steps, scope} = set(form, name, items || String.trim(instruction || value, " "), meaning, {node, scope, names})
+    {steps, Scope.set(scope, name)}
   end
 
   defp value_items(%Definition{} = definition, _value) do
@@ -376,21 +387,26 @@ defmodule Llmtml.Translator do
   defp value_form(nil, _meaning, nil), do: :plain
   defp value_form(nil, _meaning, _instruction), do: :name
 
-  defp set(:empty_list, name, _items, _meaning, _context), do: step("make an empty list named #{name}")
+  defp set(:result, name, _value, meaning, {node, scope, names}) do
+    {steps, scope} = carry_out(meaning, node, scope, names)
+    {[step("do this and keep the result as #{name}:", [], steps)], scope}
+  end
 
-  defp set(:list, name, items, _meaning, {node, scope, names}) do
+  defp set(form, name, value, _meaning, {_node, scope, _names} = context),
+    do: {[set(form, name, value, context)], scope}
+
+  defp set(:empty_list, name, _items, _context), do: step("make an empty list named #{name}")
+
+  defp set(:list, name, items, {node, scope, names}) do
     {items, notes} = Enum.map_reduce(items, [], &Wording.phrase(&1, node, scope, names, &2))
     step("make a list named #{name} with: #{Enum.join(items, ", ")}", notes)
   end
 
-  defp set(:result, name, _value, meaning, {node, scope, names}),
-    do: step("do this and keep the result as #{name}:", [], carry_out(meaning, node, scope, names))
-
-  defp set(:instruction, name, text, _meaning, context),
+  defp set(:instruction, name, text, context),
     do: set_to("set #{name} to the result of this: ", text, context)
 
-  defp set(:plain, name, text, _meaning, context), do: set_to("set #{name} to ", text, context)
-  defp set(:name, name, text, _meaning, context), do: set_to("set #{name} to ", "<#{text}>", context)
+  defp set(:plain, name, text, context), do: set_to("set #{name} to ", text, context)
+  defp set(:name, name, text, context), do: set_to("set #{name} to ", "<#{text}>", context)
 
   defp set_to(opening, text, {node, scope, names}) do
     {text, notes} = Wording.phrase(text, node, scope, names, [])

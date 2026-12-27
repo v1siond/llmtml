@@ -4,7 +4,7 @@ defmodule Llmtml.Scope do
   that two programs give different meanings, so a file they share can't pick one.
 
   `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what
-  the block has set. `inside` lists the definitions and processes the text is written in, the closest one first.
+  has been set so far. `inside` lists the definitions and processes the text is written in, the closest one first.
   In a scope with `only_as_written`, a name is found only in brackets or with an underscore.
   """
   alias Llmtml.{Definition, Node, Source}
@@ -14,8 +14,12 @@ defmodule Llmtml.Scope do
   @doc "The scope of a text that is written in another place and used here."
   def enter(scope, meaning, names), do: %__MODULE__{names: names, inside: [meaning | scope.inside], outer: scope}
 
-  @doc "Back from a block. A name that was loaded in it stays to the end of the file, a variable doesn't."
-  def leave(scope, block), do: %{scope | names: block.names, brought: block.brought}
+  @doc """
+  Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
+  that the file has itself keeps its meaning.
+  """
+  def leave(scope, inner),
+    do: %{scope | variables: Map.merge(scope.variables, Map.drop(inner.variables, Map.keys(scope.names)))}
 
   def set(scope, name), do: put_in(scope.variables[Node.key(name)], {:variable, name})
 

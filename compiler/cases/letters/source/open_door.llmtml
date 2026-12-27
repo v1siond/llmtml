@@ -1,0 +1,12 @@
+﻿<Process Name>
+  [
+    Open,
+    the Door
+  ]
+<process>
+  - do these things if it is late:
+  [
+    find the key,
+    turn it
+  ]
+  <do <́x> it>

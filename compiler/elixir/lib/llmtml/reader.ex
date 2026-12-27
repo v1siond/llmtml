@@ -66,7 +66,7 @@ defmodule Llmtml.Reader do
 
   # With a space on both sides `<` and `>` are comparisons, the same rule as the syntax highlight in vscode/.
   defp check_brackets(text, node) do
-    marks = text |> String.replace(~r/(?<= )[<>]=?(?= )/, ".") |> String.graphemes()
+    marks = text |> String.replace(~r/(?<= )[<>]=?(?= )/, ".") |> String.codepoints()
     depths = Enum.scan(marks, 0, fn mark, depth -> depth + depth_change(mark) end)
     closed_at = Enum.find_index(depths, &(&1 == 0))
     check_closed(closed_at, length(marks) - 1, node)
@@ -220,7 +220,7 @@ defmodule Llmtml.Reader do
     condition = binary_part(text, start + length, byte_size(text) - start - length)
 
     {text |> binary_part(0, start) |> String.trim(" "),
-     condition |> String.trim(" ") |> String.trim_trailing("?") |> String.trim(" ")}
+     condition |> String.trim(" ") |> String.replace(~r/[ ?:]+$/, "")}
   end
 
   @doc "The text with everything in quotes or backticks covered, at the same positions."

@@ -1,0 +1,4 @@
+<load late_order as late from shared_folder_path/./concepts.md>
+<load late_order as slow from ./shared_folder_path//concepts.md>
+<load late_order as old from processes/../shared/concepts.md>
+- drop the late, the slow and the old

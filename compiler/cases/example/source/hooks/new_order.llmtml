@@ -1,0 +1,7 @@
+<Hook Name>
+  - New Order
+<hook description>
+  - Runs when an order arrives at the bookshop.
+<load check_order from processes/orders>
+<check_order>
+- tell the customer that the order is on its way
