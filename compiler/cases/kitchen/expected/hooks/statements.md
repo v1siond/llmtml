@@ -33,3 +33,11 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     1. Peel the potatoes.
 14. Read the message about an order that arrived after closing time aloud.
     - Note: For example, the note a person who prepares orders leaves at night.
+15. Write the plan of the day. It holds:
+    - the menu
+    - the cheese, tomato, basil
+16. Stop.
+17. Go through the shelves:
+    - the shelf with salt
+    - the shelf with rice
+    1. Write what is missing.

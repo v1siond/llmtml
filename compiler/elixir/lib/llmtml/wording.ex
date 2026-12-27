@@ -5,9 +5,18 @@ defmodule Llmtml.Wording do
   Every function takes the notes of the line so far and gives them back. A note is what a meaning says beyond
   the sentence that fits in the line: its text, its list, and the place of the meaning it belongs to.
   """
-  alias Llmtml.{Definition, Error, Reader, Scope, Source}
+  alias Llmtml.{Definition, Error, Node, Reader, Scope, Source}
 
-  @determiners "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
+  @determiners Node.any_case(
+                 "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
+               )
+  @article Node.any_case("an?|the")
+  @true_when Node.any_case("true (?:when|if)")
+  @not_word Node.any_case("not")
+  @and_or Node.any_case("and|or")
+  @this_is Node.any_case("this is")
+  @a Node.any_case("an?")
+  @vowel Node.any_case("a|e|i|o|u")
   @letter "\\p{L}\\p{N}_"
   # One word that follows `if` and is no name. The page on names writes `if exist`.
   @plain_conditions ["exist", "exists"]
@@ -35,7 +44,10 @@ defmodule Llmtml.Wording do
     words =
       scope
       |> Scope.plain_names()
-      |> Enum.map_join("|", &(&1 |> String.split("_") |> Enum.map_join("[ _]+", fn word -> Regex.escape(word) end)))
+      |> Enum.map_join(
+        "|",
+        &(&1 |> String.split("_") |> Enum.map_join("[ _]+", fn word -> word |> Regex.escape() |> Node.any_case() end))
+      )
 
     name = if words == "", do: "", else: "(?<name>(?<![#{@letter}-])(?:#{words})(?![#{@letter}-]|\\.[#{@letter}]))|"
 
@@ -44,7 +56,7 @@ defmodule Llmtml.Wording do
 
     Regex.compile!(
       "(?<code>`[^`]*`)|(?:(?<![#{@letter}-])(?<determiner>#{@determiners}) +)?(?:<(?<brackets>\\p{L}[^<>]*)>|#{name}#{underscored})",
-      "iu"
+      "u"
     )
   end
 
@@ -175,9 +187,13 @@ defmodule Llmtml.Wording do
 
   defp fitted(:first_sentence, %{entries: [first | _]} = definition, inner, names, notes) do
     {sentence, rest} = first_sentence(first.text)
-    {text, notes} = phrase(sentence, first.node, inner, names, notes, ends: false)
+    {text, notes} = sentence |> before_list(first.items) |> phrase(first.node, inner, names, notes, ends: false)
     {text, note_rest(noted?(notes, definition), definition, rest, inner, names, notes)}
   end
+
+  # The list goes to a note, so the colon that opened it goes too.
+  defp before_list(sentence, []), do: sentence
+  defp before_list(sentence, _items), do: String.trim_trailing(sentence, ":")
 
   defp note_rest(true, _definition, _rest, _inner, _names, notes), do: notes
 
@@ -187,7 +203,8 @@ defmodule Llmtml.Wording do
     Enum.reduce(lines, notes, fn entry, notes ->
       {text, notes} = phrase(entry.text, entry.node, inner, names, notes)
       {items, notes} = items(entry, inner, names, notes)
-      notes ++ [%{text: String.trim("Note: #{text}", " "), items: items, place: Scope.place(definition)}]
+      text = if text == "", do: "this list goes with it:", else: text
+      notes ++ [%{text: "Note: #{text}", items: items, place: Scope.place(definition)}]
     end)
   end
 
@@ -217,8 +234,8 @@ defmodule Llmtml.Wording do
   statement, such as "this is an order that arrived after closing time".
   """
   def condition(text, node, scope, names, notes) do
-    check_single_word(Regex.run(~r/^(?:not +)?(\p{L}[\p{L}\p{N}_-]*)$/iu, text), node, scope)
-    parts = Regex.split(~r/ *, *| +(?:and|or) +/i, Reader.mask_quoted(text), include_captures: true)
+    check_single_word(Regex.run(~r/^(?:#{@not_word} +)?(\p{L}[\p{L}\p{N}_-]*)$/u, text), node, scope)
+    parts = Regex.split(~r/ *, *| +(?:#{@and_or}) +/, Reader.mask_quoted(text), include_captures: true)
 
     {words, {notes, _before, _position}} =
       parts
@@ -233,7 +250,7 @@ defmodule Llmtml.Wording do
   end
 
   defp check_single_word([_, word], node, scope) do
-    if String.downcase(word) not in @plain_conditions, do: known(word, node, scope)
+    if Node.small(word) not in @plain_conditions, do: known(word, node, scope)
   end
 
   defp check_single_word(nil, _node, _scope), do: :ok
@@ -256,8 +273,8 @@ defmodule Llmtml.Wording do
   end
 
   defp stated(part, node, scope, names, notes) do
-    truth = Regex.run(~r/^ *this is +(not +)?an? +(\p{L}[\p{L}\p{N}_ -]*)$/iu, part)
-    bare = Regex.run(~r/^ *(not +)?<?(\p{L}[\p{L}\p{N}_ -]*?)>? *$/iu, part)
+    truth = Regex.run(~r/^ *#{@this_is} +(#{@not_word} +)?#{@a} +(\p{L}[\p{L}\p{N}_ -]*)$/u, part)
+    bare = Regex.run(~r/^ *(#{@not_word} +)?<?(\p{L}[\p{L}\p{N}_ -]*?)>? *$/u, part)
     [_, no, name] = truth || bare || [nil, "", ""]
     no = if no == "", do: "", else: "not "
     stated(Scope.find(scope, name), truth != nil, no, {node, scope, names, notes})
@@ -277,7 +294,7 @@ defmodule Llmtml.Wording do
   defp statement(text, no) do
     cond do
       truth?(text) ->
-        if(no == "", do: "", else: "it is not true that ") <> Regex.replace(~r/^true (?:when|if) +/i, text, "")
+        if(no == "", do: "", else: "it is not true that ") <> Regex.replace(~r/^#{@true_when} +/, text, "")
 
       article?(text) ->
         "this is #{no}#{first_letter(text, &String.downcase/1)}"
@@ -302,13 +319,13 @@ defmodule Llmtml.Wording do
 
   defp checked(meaning, _name, _node), do: meaning
 
-  defp article?(text), do: text =~ ~r/^(?:an?|the) +/i
-  defp truth?(text), do: text =~ ~r/^true (?:when|if) +/i
-  defp without_article(text), do: Regex.replace(~r/^(?:an?|the) +/i, text, "")
+  defp article?(text), do: text =~ ~r/^(?:#{@article}) +/
+  defp truth?(text), do: text =~ ~r/^#{@true_when} +/
+  defp without_article(text), do: Regex.replace(~r/^(?:#{@article}) +/, text, "")
 
   defp after_determiner(nil, text, _is_value), do: text
   defp after_determiner(determiner, text, true), do: "#{determiner} #{text}"
-  defp after_determiner(determiner, text, false), do: after_article(String.downcase(determiner), determiner, text)
+  defp after_determiner(determiner, text, false), do: after_article(Node.small(determiner), determiner, text)
 
   defp after_article(article, determiner, text) when article in ["a", "an"] do
     text = if article?(text) or truth?(text), do: text, else: "#{fitting_article(text)} #{text}"
@@ -317,7 +334,7 @@ defmodule Llmtml.Wording do
 
   defp after_article(_other, determiner, text), do: "#{determiner} #{without_article(text)}"
 
-  defp fitting_article(text), do: if(text =~ ~r/^[aeiou]/i, do: "an", else: "a")
+  defp fitting_article(text), do: if(text =~ ~r/^(?:#{@vowel})/, do: "an", else: "a")
 
   # A sentence opens with a capital. An article that opened a definition loses its own in the middle of one.
   defp sentence_case(text, before) do
@@ -340,7 +357,7 @@ defmodule Llmtml.Wording do
 
   defp repeated_noun(text, match) do
     with [_, noun] <- Regex.run(~r/^[#{@letter}]+ +([#{@letter}]+) +that(?![#{@letter}])/u, text),
-         [again] <- Regex.run(~r/^ +#{Regex.escape(noun)}(?![#{@letter}-])/iu, match.after) do
+         [again] <- Regex.run(~r/^ +#{Node.any_case(noun)}(?![#{@letter}-])/u, match.after) do
       byte_size(again)
     else
       nil -> 0

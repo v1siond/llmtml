@@ -123,12 +123,13 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### Lines with no place
 
-18. Nothing can be written under a load statement or under a line that sets a value. We report it, because it would disappear.
-19. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
+18. Nothing can be written under a load statement or under a line that sets a value. A list holds only plain lines, and so does a line that continues another one. We report anything else there, because it would disappear.
+19. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
+20. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
 
 ## Letters and spaces
 
-All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
+All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Capitals make no difference when each letter is the other's own pair, so `CRÈME` is the same name as `crème`. `STRASSE` isn't the same as `straße`, because the capital of ß is two letters, and İ has no pair either. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
 
 ## How the Elixir compiler works
 

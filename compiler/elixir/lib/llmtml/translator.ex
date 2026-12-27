@@ -7,6 +7,10 @@ defmodule Llmtml.Translator do
   """
   alias Llmtml.{Definition, Error, Markdown, Names, Node, Reader, Scope, Source, Wording}
 
+  @else_word Node.any_case("else")
+  @and_word Node.any_case("and")
+  @add_to Node.any_case("add to")
+  @proposed Node.any_case("for each|repeat|return|takes")
   @steps_opening "Carry out these steps in order. Read the condition of a step first: when it is false, skip the step " <>
                    "and everything under it. When you can't carry out a step, stop there and report the step and the " <>
                    "reason to whoever gave you these instructions."
@@ -137,7 +141,7 @@ defmodule Llmtml.Translator do
   end
 
   defp line(_keyword, entry, scope, after_if, names) do
-    other = Regex.run(~r/^else(?![\p{L}\p{N}_-]) *(.*)$/iu, entry.text, capture: :all_but_first)
+    other = Regex.run(~r/^#{@else_word}(?![\p{L}\p{N}_-]) *(.*)$/u, entry.text, capture: :all_but_first)
 
     if other && entry.node.type != :plain && not after_if,
       do: raise(Error, {entry.node, "else has no if above it"})
@@ -175,7 +179,7 @@ defmodule Llmtml.Translator do
     if Node.content(node),
       do: raise(Error, {node, "<#{node.text}> holds content and can't be written among statements"})
 
-    proposed = node.type == :tag && Regex.run(~r/^(?:for each|repeat|return|takes)(?![\p{L}\p{N}_-])/iu, node.text)
+    proposed = node.type == :tag && Regex.run(~r/^(?:#{@proposed})(?![\p{L}\p{N}_-])/u, node.text)
 
     if proposed do
       raise Error, {node, "'#{hd(proposed)}' is only proposed in the language, so it has no translation yet"}
@@ -199,8 +203,8 @@ defmodule Llmtml.Translator do
 
   # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
   defp head(head, %{node: node} = entry, scope, names) do
-    add = node.type == :tag && Regex.run(~r/^add to +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)$/iu, head)
-    parts = String.split(head, ~r/ *, *(?:and +)?| +and +/i)
+    add = node.type == :tag && Regex.run(~r/^#{@add_to} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)$/u, head)
+    parts = String.split(head, ~r/ *, *(?:#{@and_word} +)?| +#{@and_word} +/)
     meanings = Enum.map(parts, &Scope.find(scope, &1))
     head_form(add || nil, node.type, parts, meanings, {head, entry, scope, names})
   end
@@ -328,7 +332,11 @@ defmodule Llmtml.Translator do
   # values
 
   defp assignment(nil, node, _scope, _names),
-    do: raise(Error, {node, "an instruction written out as text begins with a dash"})
+    do:
+      raise(
+        Error,
+        {node, "an instruction written out as text begins with a dash, and a line that continues it goes further in"}
+      )
 
   defp assignment({_name, ""}, node, _scope, _names),
     do: raise(Error, {node, "a map is only proposed in the language, so it has no translation yet"})
