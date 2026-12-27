@@ -53,10 +53,13 @@ module Llmtml
   # A line ends with a line feed, a carriage return or both. A tab goes to the next fourth column, so inside a line the
   # only white space is the space.
   module Reader
-    RESERVED = /\A(add to|define|else|if|load|start|for each|repeat|return|takes)(?![\p{L}\p{N}_-])/i
-    # With case ignored, Ruby misreads a class of letters that looks back past a letter such as İ, so `(?-i:` turns that
-    # off where a pattern looks back.
-    IF = /(?-i:(?<![\p{L}\p{N}_-]))if(?![\p{L}\p{N}_-])/i
+    KEYWORDS = Llmtml.any_case("add to|define|else|if|load|start|for each|repeat|return|takes").freeze
+    RESERVED = /\A(?:#{KEYWORDS})(?![\p{L}\p{N}_-])/
+    IF = /(?<![\p{L}\p{N}_-])#{Llmtml.any_case("if")}(?![\p{L}\p{N}_-])/
+    OPENING = /\A<(?:#{Llmtml.any_case("define|load")}) [^<>]+>/
+    LOAD = /\A#{Llmtml.any_case("load")} +(.+) +#{Llmtml.any_case("from")} +(.+)\z/
+    LOST = "only plain lines can be written in a list or under a line that continues another one"
+    AS = / +#{Llmtml.any_case("as")} +/
 
     module_function
 
@@ -76,7 +79,7 @@ module Llmtml
     # A Markdown file belongs to llmtml when its first line, comments aside, is a definition or a load.
     def llmtml?(text)
       first = lines(text).map { |line| Llmtml.trim(line) }.find { |line| line != "" && !line.start_with?("#") }
-      first.to_s.match?(/\A<(define|load) [^<>]+>/i)
+      first.to_s.match?(OPENING)
     end
 
     def lines(text) = text.split(/\r\n|\r|\n/, -1).map { |line| expand_tabs(line) }
@@ -125,7 +128,27 @@ module Llmtml
         blocks.last.last << node
         blocks << [indent, node.children]
       end
-      roots
+      with_lists(roots)
+    end
+
+    # A list can also begin right under its line, without going further in.
+    def with_lists(nodes)
+      found = []
+      rest = nodes.dup
+      while (node = rest.shift)
+        node.children.replace(with_lists(node.children))
+        node.children.concat(rest.shift(list_length(rest))) while node.dash? && list_length(rest).positive?
+        found << node
+      end
+      found
+    end
+
+    # How many lines a list takes from its [ to its ], or 0 when none begins here.
+    def list_length(nodes)
+      return 0 unless nodes.first&.plain? && nodes.first.text == "["
+
+      last = nodes.index { |node| !node.plain? || node.text == "]" }
+      last && nodes[last].plain? ? last + 1 : 0
     end
 
     def definitions(nodes)
@@ -142,11 +165,12 @@ module Llmtml
     def definition(node)
       name = Llmtml.trim(node.text.delete_prefix(node.text[0, "define".length]))
       unless name.match?(/\A\p{L}[\p{L}\p{N}_ -]*\z/)
-        raise Error.new(node, 
-"'#{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -")
+        raise Error.new(node, "'#{name}' can't be a name, a name begins with a letter and holds letters, digits, " \
+                              "_ and -")
       end
-      raise Error.new(node, 
-"'#{name}' begins with a keyword of the language, so it can't be a name") if name.match?(RESERVED)
+      if name.match?(RESERVED)
+        raise Error.new(node, "'#{name}' begins with a keyword of the language, so it can't be a name")
+      end
 
       Definition.new(name, node, entries(node))
     end
@@ -157,6 +181,9 @@ module Llmtml
       in_list = false
       node.children.flat_map { |child| with_plain_lines(child) }.each do |child|
         next found << entry(child) unless child.plain?
+
+        block = child.children.find { |one| !one.plain? }
+        raise Error.new(block, LOST) if block && (found.any? || child.text == "[")
 
         found << entry(child).tap { |line| line.text = "" } if found.empty?
         next in_list = child.text == "[" if ["[", "]"].include?(child.text)
@@ -214,12 +241,12 @@ module Llmtml
 
     # The names and the path of a load tag, or nothing when the tag holds none.
     def load_parts(node)
-      parts = node.keyword == "load" ? node.text.match(/\Aload +(.+) +from +(.+)\z/i) : nil
+      parts = node.keyword == "load" ? node.text.match(LOAD) : nil
       parts && [parts[1].split(",", -1).map { |name| load_item(name) }, parts[2]]
     end
 
     def load_item(text)
-      name, new_name = Llmtml.trim(text).split(/ +as +/i, 2)
+      name, new_name = Llmtml.trim(text).split(AS, 2)
       [name.to_s, new_name]
     end
 

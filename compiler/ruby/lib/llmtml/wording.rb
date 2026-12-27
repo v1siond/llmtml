@@ -6,14 +6,20 @@ module Llmtml
   # Every method gets the notes of the line so far and adds to them. A note is what a meaning says beyond the sentence
   # that fits in the line.
   class Wording
-    DETERMINERS = "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
-    # Where a pattern looks back, `(?-i:` keeps the letters out of the ignored case. The reader says why.
+    DETERMINERS = Llmtml.any_case(
+      "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
+    ).freeze
     WORD = '\p{L}\p{N}_'
-    ARTICLE = /\A(?:an?|the) +/i
-    TRUTH = /\Atrue (?:when|if) +/i
-    OPERATOR = /( *, *| +(?:and|or) +)/i
+    ARTICLE = /\A(?:#{Llmtml.any_case("an?|the")}) +/
+    TRUTH = /\A#{Llmtml.any_case("true (?:when|if)")} +/
+    OPERATOR = /( *, *| +(?:#{Llmtml.any_case("and|or")}) +)/
+    NOT = Llmtml.any_case("not").freeze
+    SINGLE_WORD = /\A(?:#{NOT} +)?(\p{L}[#{WORD}-]*)\z/
+    THIS_IS_A = /\A *#{Llmtml.any_case("this is")} +(#{NOT} +)?#{Llmtml.any_case("an?")} +(\p{L}[#{WORD} -]*)\z/
+    WHOLE_SIDE = /\A *(#{NOT} +)?<?(\p{L}[#{WORD} -]*?)>? *\z/
+    VOWEL = /\A(?:#{Llmtml.any_case("a|e|i|o|u")})/
     VALUE_PATTERN = /<(?<brackets>\p{L}[^<>]*)>/
-    UNDERSCORED = "(?<underscored>(?-i:(?<![#{WORD}/.-]))\\p{L}[#{WORD}-]*_[#{WORD}-]*" \
+    UNDERSCORED = "(?<underscored>(?<![#{WORD}/.-])\\p{L}[#{WORD}-]*_[#{WORD}-]*" \
                   "(?![#{WORD}/-]|\\.[#{WORD}]))".freeze
     # One word that follows `if` and is no name. The page on names writes `if exist`.
     PLAIN_CONDITIONS = %w[exist exists].freeze
@@ -58,6 +64,8 @@ module Llmtml
       return phrase(first.text, first.node, inner, notes) if ends && others.empty? && first.items.empty?
 
       sentence, rest = first_sentence(first.text)
+      # The list goes to a note, so the colon that opened it goes too.
+      sentence = sentence.sub(/:+\z/, "") if first.items.any?
       words = phrase(sentence, first.node, inner, notes, ends: false)
       lines = [Entry.new(first.node, rest, first.items, []), *others]
       note_rest(meaning, lines, inner, notes) unless noted?(notes, meaning)
@@ -70,8 +78,8 @@ module Llmtml
     # The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a statement,
     # such as "this is an order that arrived after closing time".
     def condition(text, node, scope, notes)
-      word = text[/\A(?:not +)?(\p{L}[\p{L}\p{N}_-]*)\z/i, 1]
-      Wording.known(word, node, scope) if word && !PLAIN_CONDITIONS.include?(word.downcase)
+      word = text[SINGLE_WORD, 1]
+      Wording.known(word, node, scope) if word && !PLAIN_CONDITIONS.include?(Llmtml.small(word))
       position = 0
       after_name = false
       Reader.mask_quoted(text).split(OPERATOR, -1).each_with_index.map do |masked, index|
@@ -89,12 +97,13 @@ module Llmtml
     private
 
     def name_pattern(scope)
-      words = scope.plain_names.map { |name| name.split("_", -1).map { |word|
- Regexp.escape(word) }.join("[ _]+") }.join("|")
-      name = words == "" ? "" : "(?<name>(?-i:(?<![#{WORD}-]))(?:#{words})(?![#{WORD}-]|\\.[#{WORD}]))|"
-      determiner = "(?:(?-i:(?<![#{WORD}-]))(?<determiner>#{DETERMINERS}) +)?"
-      /(?<code>`[^`]*`)|#{determiner}(?:<(?<brackets>\p{L}[^<>]*)>|#{name}#{UNDERSCORED})/i
+      words = scope.plain_names.map { |name| any_name(name) }.join("|")
+      name = words == "" ? "" : "(?<name>(?<![#{WORD}-])(?:#{words})(?![#{WORD}-]|\\.[#{WORD}]))|"
+      determiner = "(?:(?<![#{WORD}-])(?<determiner>#{DETERMINERS}) +)?"
+      /(?<code>`[^`]*`)|#{determiner}(?:<(?<brackets>\p{L}[^<>]*)>|#{name}#{UNDERSCORED})/
     end
+
+    def any_name(name) = name.split("_", -1).map { |word| Llmtml.any_case(Regexp.escape(word)) }.join("[ _]+")
 
     def replacement(match, node, scope, notes, ends)
       found = match.named_captures
@@ -131,7 +140,7 @@ module Llmtml
       lines.reject { |line| line.text == "" && line.items.empty? }.each do |line|
         words = phrase(line.text, line.node, inner, notes)
         items = items(line, inner, notes)
-        notes << Line.new(Llmtml.trim("Note: #{words}"), items, definition.place)
+        notes << Line.new("Note: #{words == "" ? "this list goes with it:" : words}", items, definition.place)
       end
     end
 
@@ -172,8 +181,8 @@ module Llmtml
     end
 
     def stated(part, node, scope, notes)
-      truth = part.match(/\A *this is +(not +)?an? +(\p{L}[\p{L}\p{N}_ -]*)\z/i)
-      found = truth || part.match(/\A *(not +)?<?(\p{L}[\p{L}\p{N}_ -]*?)>? *\z/i)
+      truth = part.match(THIS_IS_A)
+      found = truth || part.match(WHOLE_SIDE)
       meaning = found && scope.find(found[2])
       no = found && found[1] ? "not " : ""
       return "#{meaning.name} is #{no}true" if meaning.is_a?(Variable) && !truth
@@ -197,9 +206,9 @@ module Llmtml
     def after_determiner(determiner, words, is_value)
       return words unless determiner
       return "#{determiner} #{words}" if is_value
-      return "#{determiner} #{words.sub(ARTICLE, "")}" unless determiner.match?(/\Aan?\z/i)
+      return "#{determiner} #{words.sub(ARTICLE, "")}" unless %w[a an].include?(Llmtml.small(determiner))
 
-      words = "#{words.match?(/\A[aeiou]/i) ? "an" : "a"} #{words}" unless words.match?(ARTICLE) || words.match?(TRUTH)
+      words = "#{words.match?(VOWEL) ? "an" : "a"} #{words}" unless words.match?(ARTICLE) || words.match?(TRUTH)
       Markdown.first_letter(words, determiner.start_with?("A") ? :upcase : :downcase)
     end
 
@@ -217,7 +226,7 @@ module Llmtml
       noun = words[/\A[#{WORD}]+ +([#{WORD}]+) +that(?![#{WORD}])/, 1]
       return 0 if noun.nil? || words == match[0]
 
-      match.post_match[/\A +#{Regexp.escape(noun)}(?![#{WORD}-])/i].to_s.length
+      match.post_match[/\A +#{Llmtml.any_case(noun)}(?![#{WORD}-])/].to_s.length
     end
 
     # A sentence ends before a capital letter, and a title such as "Mr." ends none.

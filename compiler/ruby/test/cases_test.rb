@@ -27,8 +27,8 @@ class CasesTest < Minitest::Test
     Dir.mktmpdir do |scratch|
       output = File.join(scratch, "output")
       task = "llmtml:compile[source,#{output},--path,common=shared]"
-      printed, status = Open3.capture2e(RbConfig.ruby, "-S", "rake", "-f", tasks, task, 
-chdir: File.join(CASES, "paths"))
+      printed, status = Open3.capture2e(RbConfig.ruby, "-S", "rake", "-f", tasks, task,
+                                        chdir: File.join(CASES, "paths"))
       assert_equal File.read(File.join(CASES, "paths", "printed.txt")), printed
       assert_predicate status, :success?
       assert_equal files(File.join(CASES, "paths", "expected")), files(output)
@@ -41,8 +41,8 @@ chdir: File.join(CASES, "paths"))
     expected = [File.binread(File.join(folder, "printed.txt")), files(File.join(folder, "expected"))]
     # The second run writes over the first one and must change nothing.
     2.times do
-      printed, status = Open3.capture2e(RbConfig.ruby, COMMAND, *arguments(folder, output), chdir: folder, 
-binmode: true)
+      command = [RbConfig.ruby, COMMAND, *arguments(folder, output)]
+      printed, status = Open3.capture2e(*command, chdir: folder, binmode: true)
       assert_equal expected, [printed, files(output)]
       assert_equal File.exist?(File.join(folder, "expected")), status.success?
     end

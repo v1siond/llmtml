@@ -9,7 +9,7 @@ module Llmtml
     def content = tag? ? CONTENT[Llmtml.key(text)] : nil
 
     # The first word of a tag.
-    def keyword = tag? ? text.split(/ /, 2).first.to_s.downcase : nil
+    def keyword = tag? ? Llmtml.small(text.split(/ /, 2).first.to_s) : nil
 
     def tag? = type == :tag
     def dash? = type == :dash
@@ -41,7 +41,22 @@ module Llmtml
   end
 
   # Names ignore case, and a space is the same as an underscore.
-  def self.key(name) = trim(name).gsub(/[ _]+/, "_").downcase
+  def self.key(name) = small(trim(name).gsub(/[ _]+/, "_"))
+
+  # The text in small letters. We don't leave this to the language, because each one ignores case in its own way. For us
+  # two letters are the same one only when each is the capital or the small letter of the other, so İ, ß and ς are the
+  # same as no other letter.
+  def self.small(text) = text.chars.map { |letter| small_letter(letter) }.join
+
+  # A pattern that finds the words in small letters and in capitals.
+  def self.any_case(words)
+    words.chars.map { |letter| [small_letter(letter), capital(letter)].uniq }
+         .map { |cases| cases.one? ? cases.first : "[#{cases.join}]" }.join
+  end
+
+  def self.small_letter(letter) = letter.downcase.upcase == letter ? letter.downcase : letter
+
+  def self.capital(letter) = letter.upcase.downcase == letter ? letter.upcase : letter
 
   # Inside a line the only white space is the space.
   def self.trim(text) = text.gsub(/\A +| +\z/, "")

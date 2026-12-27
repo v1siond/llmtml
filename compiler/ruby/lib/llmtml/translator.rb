@@ -7,7 +7,10 @@ module Llmtml
                     "step and everything under it. When you can't carry out a step, stop there and report the step and " \
                     "the reason to whoever gave you these instructions."
     EXCEPTIONS_OPENING = "These are the only cases in which a rule above is not mandatory."
-    PROPOSED = /\A(?:for each|repeat|return|takes)(?![\p{L}\p{N}_-])/i
+    PROPOSED = /\A(?:#{Llmtml.any_case("for each|repeat|return|takes")})(?![\p{L}\p{N}_-])/
+    ELSE = /\A#{Llmtml.any_case("else")}(?![\p{L}\p{N}_-]) *(.*)\z/
+    ADD_TO = /\A#{Llmtml.any_case("add to")} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)\z/
+    AND = / *, *(?:#{Llmtml.any_case("and")} +)?| +#{Llmtml.any_case("and")} +/
 
     def initialize(names)
       @names = names
@@ -101,7 +104,7 @@ module Llmtml
           scope.load(*names)
           next []
         end
-        other = line.node.plain? ? nil : line.text.match(/\Aelse(?![\p{L}\p{N}_-]) *(.*)\z/i)
+        other = line.node.plain? ? nil : line.text.match(ELSE)
         raise Error.new(line.node, "else has no if above it") if other && !after_if
 
         found = statement(line, other && other[1], scope)
@@ -142,10 +145,10 @@ module Llmtml
     # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
     def head(head, line, scope)
       node = line.node
-      add = node.tag? && head.match(/\Aadd to +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)\z/i)
+      add = node.tag? && head.match(ADD_TO)
       return [add_to(add[1], add[2], node, scope)] if add
 
-      parts = head.split(/ *, *(?:and +)?| +and +/i, -1)
+      parts = head.split(AND, -1)
       if parts.all? { |part| ![nil, Variable].include?(scope.find(part)&.class) }
         return parts.flat_map { |part| carry_out(Wording.known(part, node, scope), node, scope) }
       end
@@ -246,10 +249,14 @@ module Llmtml
 
     def assignment(node, scope)
       name, value = Reader.assignment(node)
-      raise Error.new(node, "an instruction written out as text begins with a dash") unless name
+      unless name
+        raise Error.new(node, "an instruction written out as text begins with a dash, and a line that continues it " \
+                              "goes further in")
+      end
       raise Error.new(node, "a map is only proposed in the language, so it has no translation yet") if value == ""
-      raise Error.new(node.children.first, 
-"nothing can be written under a line that sets a value") if node.children.any?
+      if node.children.any?
+        raise Error.new(node.children.first, "nothing can be written under a line that sets a value")
+      end
 
       step = value(name, value, node, scope)
       scope.set(name)

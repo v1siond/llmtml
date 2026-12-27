@@ -59,14 +59,19 @@ module Llmtml
       raise Stop, "#{@source} is not a folder" unless File.directory?(@source)
 
       inside, outside = @folders.map { |folder| File.join(File.expand_path(folder), "") }
-      return unless inside.start_with?(outside) || outside.start_with?(inside)
+      if inside.start_with?(outside) || outside.start_with?(inside)
+        raise Stop, "the output folder can't hold the source folder or be inside it"
+      end
+      return if File.directory?(existing(outside.chomp("/")))
 
-      raise Stop, "the output folder can't hold the source folder or be inside it"
+      raise Stop, "#{@folders.last} can't be a folder, because there is a file in its place"
     end
 
+    def existing(path) = path == "" || File.exist?(path) ? File.join(path, "") : existing(File.dirname(path))
+
     def same_targets(folder)
-      groups = folder.sources.map(&:path).group_by { |path|
- Llmtml.output_path(path) }.sort_by { |target, _paths| target.b }
+      groups = folder.sources.map(&:path).group_by { |path| Llmtml.output_path(path) }
+      groups = groups.sort_by { |target, _paths| target.b }
       groups.flat_map do |target, (first, *others)|
         others.map { |path| "#{path}: #{first} is also written to #{target}, rename one of them" }
       end
