@@ -123,7 +123,7 @@ module Llmtml
       words = "if #{@wording.condition(condition, node, scope, notes)}" unless condition == ""
       opening = [("otherwise" if otherwise), words].compact.join(", ")
       steps = head == "" ? [] : head(head, line, scope)
-      block = steps(Reader.statements(line.children), scope.block)
+      block = steps(Reader.statements(line.children), scope)
       if steps.empty? && (block.empty? || opening == "")
         raise Error.new(node, "nothing is carried out here, write the instruction before if or under the tag")
       end
@@ -150,7 +150,8 @@ module Llmtml
 
       parts = head.split(AND, -1)
       if parts.all? { |part| ![nil, Variable].include?(scope.find(part)&.class) }
-        return parts.flat_map { |part| carry_out(Wording.known(part, node, scope), node, scope) }
+        found = parts.map { |part| Wording.known(part, node, scope) }
+        return found.flat_map { |meaning| carry_out(meaning, node, scope) }
       end
 
       check_names(head, parts, node, scope) if node.tag?
@@ -174,9 +175,9 @@ module Llmtml
 
     # `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it.
     def process_with_words(process, words, node, scope)
-      step = carry_out(process, node, scope).first
       notes = []
       text = @wording.phrase(words, node, scope, notes)
+      step = carry_out(process, node, scope).first
       opening = "carry out #{process.title}"
       Step.new("#{opening} #{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)
     end
@@ -203,10 +204,15 @@ module Llmtml
     def carry_out(meaning, node, scope)
       raise Error.new(node, "#{node.text} carries itself out without end") if scope.inside?(meaning)
       return [process_step(meaning, scope)] if meaning.is_a?(Source)
-      return steps(meaning.lines, scope.enter(meaning, @names.own[meaning.node.path])) unless meaning.value?
+      return action_steps(meaning, scope) unless meaning.value?
 
       notes = []
       [Step.new(@wording.meaning(meaning, node, scope, notes, ends: true), notes, [])]
+    end
+
+    def action_steps(action, scope)
+      inner = scope.enter(action, @names.own[action.node.path])
+      steps(action.lines, inner).tap { scope.leave(inner) }
     end
 
     # One step that holds the description, the rules and the steps of the process.
@@ -214,6 +220,7 @@ module Llmtml
       inner = scope.enter(process, Names.defined(process))
       step = Step.new("carry out #{process.title}", [], [])
       process.nodes.each { |node| add_part(node, process, step, inner) }
+      scope.leave(inner)
       step
     end
 

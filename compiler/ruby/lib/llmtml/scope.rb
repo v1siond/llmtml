@@ -3,18 +3,18 @@
 module Llmtml
   # The names a line can use.
   #
-  # `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what the block
-  # has set. `inside` lists the definitions and processes the text is written in, the closest one first. In a scope with
+  # `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what has been
+  # set so far. `inside` lists the definitions and processes the text is written in, the closest one first. In a scope with
   # `only_as_written`, a name is found only in brackets or with an underscore.
   class Scope
     attr_reader :inside
 
-    def initialize(names, outer: nil, inside: [], brought: {}, variables: {}, only_as_written: false)
+    def initialize(names, outer: nil, inside: [], only_as_written: false)
       @names = names
       @outer = outer
       @inside = inside
-      @brought = brought
-      @variables = variables
+      @brought = {}
+      @variables = {}
       @only_as_written = only_as_written
     end
 
@@ -31,8 +31,9 @@ module Llmtml
     # The scope of a text that is written in another place and used here.
     def enter(meaning, names) = Scope.new(names.dup, outer: self, inside: [meaning, *inside])
 
-    # A name that is loaded in a block stays to the end of the file, a variable doesn't.
-    def block = Scope.new(@names, outer: @outer, inside: inside, brought: @brought, variables: @variables.dup)
+    # Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
+    # that the file has itself keeps its meaning.
+    def leave(inner) = @variables.update(inner.variables.reject { |name, _one| @names.key?(name) })
 
     def load(names, brought)
       @names.update(names)
@@ -52,6 +53,8 @@ module Llmtml
     def inside?(meaning) = inside.any? { |one| one.place == meaning.place }
 
     protected
+
+    attr_reader :variables
 
     def all_names
       return [] if @only_as_written

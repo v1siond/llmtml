@@ -34,7 +34,7 @@ module Llmtml
       programs.reduce({}) do |names, program|
         around = inherited_names(program, [source.path, *seen])
         known = own[program.path]
-        Scope.merge(names, { **around, **brought(known), **variables(program), **known })
+        Scope.merge(names, { **around, **brought(known), **variables(program, [source.path]), **known })
       end
     end
 
@@ -109,9 +109,29 @@ module Llmtml
       processes.reduce({}) { |names, process| Scope.merge(names, own[process.path]) }
     end
 
-    def variables(source)
-      lines = [*source.nodes, *source.content(:process).flat_map(&:children)]
+    # What a program sets, itself or in what it loads. We can't know the order from here, so a process knows all of it.
+    def variables(source, seen)
+      loaded = own[source.path].sort_by { |name, _meaning| name.b }.map(&:last)
+      set = loaded.map do |meaning|
+        next assigned([meaning.node]) if meaning.is_a?(Definition)
+
+        meaning.is_a?(Source) && !seen.include?(meaning.path) ? variables(meaning, [source.path, *seen]) : {}
+      end
+      {}.merge(*set, assigned(source.nodes))
+    end
+
+    def assigned(nodes)
+      lines = nodes.flat_map { |node| carried_out(node) }
       lines.filter_map { |line| Reader.assignment(line)&.first }.to_h { |name| [Llmtml.key(name), Variable.new(name)] }
+    end
+
+    # The plain lines that can set a value. A plain line under a dash or a definition is text, so it sets nothing.
+    def carried_out(node)
+      return [node] if node.plain?
+      return [] unless [nil, :process].include?(node.content)
+
+      is_block = node.tag? && node.keyword != "define"
+      node.children.select { |child| is_block || !child.plain? }.flat_map { |child| carried_out(child) }
     end
   end
 end

@@ -23,16 +23,27 @@ module Llmtml
     # `--path`, and without one `<word>_folder_path` is the folder `<word>`. What isn't in that folder is looked up from
     # the source folder.
     def find(path)
-      path = path.gsub(%r{\A/+|/+\z}, "")
+      path = clean(path)
       first, rest = path.split("/", 2)
       named = @trigger_paths[first] || first.to_s[/\A(.+)_folder_path\z/, 1]
-      choices = named && !exists?(first) ? [[named, rest].compact.join("/"), rest.to_s] : [path]
+      choices = named && !exists?(first) ? [clean("#{named}/#{rest}"), rest.to_s] : [path]
       choices.find { |choice| choice != "" && exists?(choice) }
     end
 
     private
 
-    def exists?(path) = File.exist?(File.join(@root, path))
+    # A path that leads out of the source folder names nothing in it.
+    def exists?(path) = !path.start_with?("..") && File.exist?(File.join(@root, path))
+
+    # The path without empty parts, `.` and `..`. We do it ourselves, because each language cleans a path in its own way.
+    def clean(path)
+      parts = path.split("/").each_with_object([]) do |part, found|
+        next found.pop if part == ".." && found.any? && found.last != ".."
+
+        found << part unless ["", "."].include?(part)
+      end
+      parts.join("/")
+    end
 
     # A folder that is a link is not entered, because a link can lead back to a folder above it.
     def files(inside)

@@ -38,8 +38,8 @@ module Llmtml
 
     # The name the file gives itself, or its file name.
     def title
-      names = content(:name).flat_map { |node| Reader.entries(node) }.map(&:text)
-      names.empty? ? file_name : names.join(" ")
+      names = content(:name).flat_map { |node| Reader.entries(node) }.flat_map { |line| [line.text, *line.items] }
+      names.empty? ? file_name : Llmtml.trim(names.join(" "))
     end
 
     def file_name = File.basename(path, ".*")
@@ -233,7 +233,7 @@ module Llmtml
       start = mask_quoted(text).index(IF)
       return [Llmtml.trim(text), ""] unless start
 
-      [Llmtml.trim(text[0...start]), Llmtml.trim(Llmtml.trim(text[(start + 2)..]).sub(/\?+\z/, ""))]
+      [Llmtml.trim(text[0...start]), Llmtml.trim(text[(start + 2)..]).sub(/[ ?:]+\z/, "")]
     end
 
     # The text with everything in quotes or backticks covered, at the same positions.

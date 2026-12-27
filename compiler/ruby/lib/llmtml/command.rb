@@ -37,7 +37,7 @@ module Llmtml
       names = Names.new(folder)
       stop_on(names.errors)
       files = translate(folder, names)
-      files.each { |path, text| write(File.join(@output, path), text) }
+      files.each { |path, text| write(path, text) }
       printed(files.size, folder.left_out)
     end
 
@@ -94,9 +94,12 @@ module Llmtml
       raise Stop, errors.uniq.join("\n") if errors.any?
     end
 
-    def write(target, text)
+    def write(path, text)
+      target = File.join(@output, path)
       FileUtils.mkdir_p(File.dirname(target))
       File.binwrite(target, text)
+    rescue SystemCallError
+      raise Stop, "#{path} can't be written in #{@output}"
     end
 
     def printed(count, left_out)
