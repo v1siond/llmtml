@@ -28,9 +28,11 @@ A path can begin with a name that the trigger gives, such as `shared_folder_path
 mix llmtml.compile ../../programs ../../instructions --path common=shared
 ```
 
-If a file isn't in that folder, the compiler looks for it from the source folder. That way `shared_folder_path/processes` finds `shared/processes` when it exists, and `processes` when it doesn't.
+If a file isn't in that folder, the compiler looks for it from the source folder. That way `shared_folder_path/processes` finds `shared/processes` when it exists, and `processes` when it doesn't. A path can have `./` and `../` in it, but it can't leave the source folder.
 
 ## An example
+
+The folder `compiler/cases/example` has a small example about a bookshop. It has what we write in `source` and what we get in `expected`. The one here is even shorter.
 
 We have two files with definitions. This is `shared/concepts.md`:
 
@@ -80,7 +82,7 @@ The compiler writes `hooks/check_order.md`. After the title, the description and
 | a loaded process | one step that holds the rules and the steps of the process |
 | `<define name>` inside a program | its text, in every place where the name is used |
 | a file of definitions | one section for each name |
-| `name = value` | a step that sets the value, and the name stays in the text |
+| `name = value` | a step that sets the value, and `<name>` becomes "the value of name" from there on |
 | `{name}` | the same text, because the trigger fills it in |
 | a comment | nothing |
 
@@ -100,36 +102,39 @@ The pages of the language don't say what happens in these cases, so we had to ch
 4. A definition can use its own name as an ordinary word. Two definitions that need each other are an error.
 5. A name has one meaning in a file. If you load a second one, you get an error.
 6. In a file of definitions, a name in brackets or with an underscore that the file doesn't have is looked up in the other files of definitions.
+7. A value holds from its line on, for as long as the agent uses the program. `variables.md` says so, and it doesn't matter if the line is inside a block. For us a process or an action that the program carries out is part of the program, so the values it sets hold afterwards too. When we translate a process alone we can't see the order, so it knows every value of the programs that load it.
 
 ### What counts as a name
 
-7. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers.
-8. We only notice an unknown name when it looks like one. That is a word in brackets, a word with an underscore, a tag made of single words such as `<reject and close_order>`, or one word that is a whole condition, such as `if vegetarian`. `exist` and `exists` are allowed there, because `names.md` writes `if exist`. A tag with several plain words, such as `<ask the guest: why?>`, is an instruction, so a typing mistake inside it goes through.
-9. A word in backticks or inside a path is never a name.
-10. `<load x from y>` is an instruction when y is a word of the program, for example a list of things to load. When y looks like a path, it has to exist.
+8. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers.
+9. We only notice an unknown name when it looks like one. That is a word in brackets, a word with an underscore, a tag made of single words such as `<reject and close_order>`, or one word that is a whole condition, such as `if vegetarian`. `exist` and `exists` are allowed there, because `names.md` writes `if exist`. A tag with several plain words, such as `<ask the guest: why?>`, is an instruction, so a typing mistake inside it goes through.
+10. A word in backticks or inside a path is never a name.
+11. `<load x from y>` is an instruction when y is a word of the program, for example a list of things to load. When y looks like a path, it has to exist.
 
 ### Conditions
 
-11. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file. That's what the example in `variables.md` means.
-12. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
-13. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither.
-14. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
+12. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file. That's what the example in `variables.md` means.
+13. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
+14. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither.
+15. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
 
 ### Definitions and processes in a line
 
-15. A definition with a tag, or with a block under a condition, has steps of its own. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error.
-16. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file.
-17. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
+16. A definition with a tag, or with a block under a condition, has steps of its own. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error.
+17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file.
+18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
 
 ### Lines with no place
 
-18. Nothing can be written under a load statement or under a line that sets a value. A list holds only plain lines, and so does a line that continues another one. We report anything else there, because it would disappear.
-19. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
-20. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
+19. Nothing can be written under a load statement or under a line that sets a value. A list holds only plain lines, and so does a line that continues another one. We report anything else there, because it would disappear.
+20. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
+21. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
 
 ## Letters and spaces
 
 All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Capitals make no difference when each letter is the other's own pair, so `CRÈME` is the same name as `crème`. `STRASSE` isn't the same as `straße`, because the capital of ß is two letters, and İ has no pair either. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
+
+Each language brings its own list of the letters that exist. A letter that Unicode added in the last years can be new for one compiler and known for another. Then a name with that letter can come out different.
 
 ## How the Elixir compiler works
 

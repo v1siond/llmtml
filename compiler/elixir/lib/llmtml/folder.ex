@@ -36,7 +36,7 @@ defmodule Llmtml.Folder do
   end
 
   defp read_file(root, path) do
-    text = root |> Path.join(path) |> File.read!() |> String.trim_leading("\uFEFF")
+    text = root |> Path.join(path) |> File.read!() |> String.replace_prefix("\uFEFF", "")
     read_text(path, text, String.valid?(text))
   rescue
     error in Error -> {:error, error.message}
@@ -59,14 +59,23 @@ defmodule Llmtml.Folder do
   from the source folder.
   """
   def find(folder, path) do
-    path = String.trim(path, "/")
+    path = clean(path)
     [first | rest] = String.split(path, "/", parts: 2)
     rest = Enum.join(rest)
     named = folder.trigger_paths[first] || List.last(Regex.run(~r/^(.+)_folder_path$/u, first) || [])
     is_given = named != nil and not exists?(folder, first)
-    choices = if is_given, do: [Path.join(named, rest), rest], else: [path]
+    choices = if is_given, do: [clean("#{named}/#{rest}"), rest], else: [path]
     Enum.find(choices, &(&1 != "" and exists?(folder, &1)))
   end
 
+  # A path that leads out of the source folder names nothing in it.
+  defp exists?(_folder, ".." <> _), do: false
   defp exists?(folder, path), do: folder.root |> Path.join(path) |> File.exists?()
+
+  # The path without empty parts, `.` and `..`. We do it ourselves, because each language cleans a path in its own way.
+  defp clean(path), do: path |> String.split("/") |> Enum.reduce([], &add_part/2) |> Enum.reverse() |> Enum.join("/")
+
+  defp add_part(part, parts) when part in ["", "."], do: parts
+  defp add_part("..", [last | parts]) when last != "..", do: parts
+  defp add_part(part, parts), do: [part | parts]
 end

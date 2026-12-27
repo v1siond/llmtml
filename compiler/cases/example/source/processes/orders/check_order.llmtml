@@ -1,0 +1,13 @@
+<Process Name>
+  - Check Order
+<Process description>
+  - Makes sure that an order is complete before it leaves the bookshop.
+<load late_order as urgent_order, big_order from shared/orders.md>
+<process>
+  boxes = 1
+  - count the books of the order
+  <if this is a big_order>
+    boxes = 2
+    - ask a colleague for help
+  - put the order on top of the pile if this is an urgent_order
+  - write <boxes> on the label
