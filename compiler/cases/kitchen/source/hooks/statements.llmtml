@@ -24,3 +24,15 @@ again = attempts
 <start a cook>
   - peel the potatoes
 - read the kitchen_report aloud
+- write the plan of the day. It holds:
+[
+  the menu,
+  the <toppings>
+]
+- stop
+- go through the shelves:
+  - write what is missing
+[
+  the shelf with salt,
+  the shelf with rice
+]
