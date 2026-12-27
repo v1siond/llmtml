@@ -18,7 +18,7 @@ name = defined_name         (3)
 
 A variable is visible from its line down, in its own block and in the blocks nested in it.
 
-A variable ends with the program. A value that must be available to a later execution is kept in a file, and both the statement that reads it and the statement that changes it name that file.
+A variable ends with the program. When a later execution needs the value we must keep it in a file, and both the statement that reads it and the statement that changes it name that file.
 
 ### Example
 

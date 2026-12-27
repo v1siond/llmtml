@@ -1,6 +1,6 @@
 # load statement
 
-Introduces concepts, named actions or a process that are declared in another file.
+With a load statement we introduce concepts, named actions or a process that we declared in another file.
 
 ### Syntax
 
@@ -22,15 +22,15 @@ Introduces concepts, named actions or a process that are declared in another fil
 
 ### Explanation
 
-1) Introduces the listed concepts or named actions. Only the listed names are introduced.
+1) Introduces the concepts or named actions that we list, and only those.
 2) Introduces the process that has that name.
-3) Introduces one name as a thing of that kind. The concept of the name holds only what changes from one thing of the kind to another, such as a path or a command, and the concept of the kind says how it is used.
+3) Introduces one name as a thing of that kind. The concept of the name holds only what changes from one thing of the kind to another, such as a path or a command. The concept of the kind says how the agent uses it.
 
-A load statement appears above the first line that uses one of its names.
+We write a load statement above the first line that uses one of its names.
 
 ### Meaning of a loaded name
 
-A loaded name is replaced by what its file defines. From the load statement on, wherever the name is written, in a tag, in a dash line or in a condition, the agent reads the line with the definition in place of the name.
+The agent replaces a loaded name with what its file defines. From the load statement on, wherever we write the name, in a tag, in a dash line or in a condition, the agent reads the line with the definition in place of the name.
 
 ```
 # potatos_path
@@ -46,9 +46,9 @@ In the program, potato means a round object with superpowers, so the agent peels
 
 ### Paths
 
-A path begins at the folder that holds the programs. This reference is usually placed in that folder as `llmtml`, so that `llmtml/concepts.md` is the file of [global concepts](../concepts.md).
+A path begins at the folder that holds our programs. We usually place this reference in that folder as `llmtml`, so `llmtml/concepts.md` is the file of [global concepts](../concepts.md).
 
-The first part of a path may be a name whose value is given by the trigger that hands over the program, such as `shared_folder_path`.
+The first part of a path may be a name, such as `shared_folder_path`. The trigger that hands over the program gives that name its value.
 
 ### Keywords
 

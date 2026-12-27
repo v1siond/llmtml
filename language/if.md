@@ -1,6 +1,6 @@
 # if statement
 
-Conditionally executes other statements.
+With an if statement, the agent executes other statements depending on a condition.
 
 ### Syntax
 
@@ -30,22 +30,22 @@ name                       a name that is defined as true or false
 
 ### Explanation
 
-1) Executes statements when condition is true. When it is false, execution continues at the next line that has the indentation of the `if`.
-2) A loaded named action or process, or a few of them, with their condition in one tag.
-3) An instruction written out as text, with its condition.
-4) Executes the first block whose condition is true, and the `else` block when none is.
+1) Executes statements when condition is true. When it is false, the agent continues at the next line that has the same indentation as the `if`.
+2) A loaded named action or process, or a few of them, that we write in one tag with their condition.
+3) An instruction that we write out as text, with its condition.
+4) Executes the first block whose condition is true, and the `else` block when no condition is true.
 
 ### Notes
 
-A condition is read before anything else on its line. In forms (2) and (3) the condition is everything from `if` to the end of the line, and the agent answers it first. The action or the text before `if` is carried out only when the answer is true, and no part of it when the answer is false.
+The agent reads the condition before anything else on its line. In forms (2) and (3) the condition is everything from `if` to the end of the line, and the agent answers it first. It carries out the action or the text before `if` only when the answer is true. When the answer is false, it carries out no part of it.
 
 ```
 <send_receipt and close_order if the order is paid and it has no open items>
 ```
 
-The agent first answers whether the order is paid and has no open items. Only then does it execute `send_receipt` and `close_order`.
+In this example, the agent first answers whether the order is paid and has no open items. It executes `send_receipt` and `close_order` only when the answer is true.
 
-A block that ends the program makes `else` unnecessary, because the lines after it are reached only when its condition was false.
+When a block ends the program we don't need `else`, because the agent reaches the lines after the block only when its condition was false.
 
 ### Example
 

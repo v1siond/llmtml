@@ -12,9 +12,9 @@ true | false               (3)
 <instruction>              (5)
 ```
 
-1) Text. Everything that is no other kind of value is text.
+1) Text. When a value is none of the other kinds, it is text.
 2) A whole number, such as `0` or `3`.
-3) A truth value. It is the answer of the agent to a question, or the meaning of a name that is defined as true or false.
+3) A truth value. It is the agent's answer to a question, or the meaning of a name that we defined as true or false.
 4) A [list](lists.md).
 5) The result of an instruction. The agent executes the instruction, and its result is the value.
 
@@ -25,7 +25,7 @@ a > b      a < b      a >= b      a <= b      a == b
 a + b      a - b
 ```
 
-An operator has a space on both sides. `<` and `>` with a space on both sides are comparisons, and are never read as the brackets of a [tag](tags.md).
+We write an operator with a space on both sides. With those spaces `<` and `>` are comparisons, so the agent never reads them as the brackets of a [tag](tags.md).
 
 ### Example
 
