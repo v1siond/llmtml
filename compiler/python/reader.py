@@ -9,10 +9,13 @@ from itertools import accumulate
 from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Tuple
 
-from nodes import Definition, Entry, LlmtmlError, Node, Source, content, key, keyword, walk
+from nodes import LETTER, Definition, Entry, LlmtmlError, Node, Source, any_case, content, key, keyword, walk
 
-RESERVED = re.compile(r"(add to|define|else|if|load|start|for each|repeat|return|takes)(?![\w-])", re.I)
-IF = re.compile(r"(?<![\w-])if(?![\w-])", re.I)
+RESERVED = re.compile(rf"(?:{any_case('add to|define|else|if|load|start|for each|repeat|return|takes')})(?![\w-])")
+OPENING = re.compile(rf"<(?:{any_case('define|load')}) [^<>]+>")
+LOAD = re.compile(rf"{any_case('load')} +(.+) +{any_case('from')} +(.+)")
+AS = re.compile(rf" +{any_case('as')} +")
+IF = re.compile(rf"(?<![\w-]){any_case('if')}(?![\w-])")
 
 
 def read(path: str, text: str) -> Source:
@@ -33,7 +36,7 @@ def is_llmtml(text: str) -> bool:
     """A Markdown file belongs to llmtml when its first line, comments aside, is a definition or a load."""
     written = (line.strip(" ") for line in lines(text))
     first = next((line for line in written if line and not line.startswith("#")), "")
-    return bool(re.match(r"<(define|load) [^<>]+>", first, re.I))
+    return bool(OPENING.match(first))
 
 
 def lines(text: str) -> List[str]:
@@ -81,7 +84,26 @@ def tree(indented: List[Tuple[int, Node]]) -> List[Node]:
             blocks.pop()
         blocks[-1][1].children.append(node)
         blocks.append((indent, node))
+    for node in reversed((root, *walk(root.children))):
+        node.children = with_lists(node.children)
     return root.children
+
+
+def with_lists(nodes: List[Node]) -> List[Node]:
+    """A list can also begin right under its line, without going further in."""
+    found: List[Node] = []
+    rest = list(nodes)
+    while rest:
+        node = rest.pop(0)
+        found.append(node)
+        if node.type != "dash" or not rest or rest[0].type != "plain" or rest[0].text != "[":
+            continue
+        end = next((index for index, one in enumerate(rest) if one.type != "plain" or one.text == "]"), None)
+        if end is not None and rest[end].type == "plain":
+            node.children += rest[:end + 1]
+            rest = [node, *rest[end + 1:]]
+            found.pop()
+    return found
 
 
 def definitions(nodes: List[Node]) -> List[Definition]:
@@ -96,7 +118,7 @@ def definitions(nodes: List[Node]) -> List[Definition]:
 
 def definition(node: Node) -> Definition:
     name = node.text[len("define"):].strip(" ")
-    if not re.fullmatch(r"[^\W\d_][\w -]*", name):
+    if not re.fullmatch(rf"{LETTER}[\w -]*", name):
         raise LlmtmlError(node, f"'{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -")
     if RESERVED.match(name):
         raise LlmtmlError(node, f"'{name}' begins with a keyword of the language, so it can't be a name")
@@ -111,8 +133,11 @@ def entries(node: Node) -> List[Entry]:
         if child.type != "plain":
             found.append(entry(child))
             continue
+        block = [one for one in child.children if one.type != "plain"]
+        if block and (found or child.text == "["):
+            raise LlmtmlError(block[0], "only plain lines can be written in a list or under a line that continues another one")
         if not found:
-            found.append(Entry(child, "", [], [n for n in child.children if n.type != "plain"]))
+            found.append(Entry(child, "", [], block))
         if child.text in ("[", "]"):
             in_list = child.text == "["
             continue
@@ -171,18 +196,18 @@ def mask_quoted(text: str) -> str:
 
 def load_parts(node: Node) -> Optional[Tuple[List[Tuple[str, Optional[str]]], str]]:
     """The names and the path of a load tag, or None when the tag holds none."""
-    parts = re.fullmatch(r"load +(.+) +from +(.+)", node.text, re.I) if keyword(node) == "load" else None
+    parts = LOAD.fullmatch(node.text) if keyword(node) == "load" else None
     return ([load_item(name) for name in parts.group(1).split(",")], parts.group(2)) if parts else None
 
 
 def load_item(text: str) -> Tuple[str, Optional[str]]:
-    name, *new_name = re.split(r" +as +", text.strip(" "), maxsplit=1, flags=re.I)
+    name, *new_name = AS.split(text.strip(" "), maxsplit=1)
     return name, new_name[0] if new_name else None
 
 
 def assignment(node: Node) -> Optional[Tuple[str, str]]:
     """The name and the value of `name = value`."""
-    parts = re.fullmatch(r"([^\W\d_][\w -]*?) *=(?!=) *(.*)", node.text) if node.type == "plain" else None
+    parts = re.fullmatch(rf"({LETTER}[\w -]*?) *=(?!=) *(.*)", node.text) if node.type == "plain" else None
     return (parts.group(1), parts.group(2)) if parts else None
 
 

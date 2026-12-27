@@ -8,16 +8,21 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from markdown import Line
-from nodes import Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, output_path
+from nodes import LETTER, Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, output_path, small
 from reader import has_statements, is_placeholder, is_value, lines_of_text, list_items, mask_quoted, title
 from scope import Scope, is_same, place
 
-DETERMINERS = "a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their"
-ARTICLE = re.compile(r"(?:an?|the) +", re.I)
-TRUTH = re.compile(r"true (?:when|if) +", re.I)
-OPERATOR = re.compile(r"( *, *| +(?:and|or) +)", re.I)
-VALUE_PATTERN = re.compile(r"<(?P<brackets>[^\W\d_][^<>]*)>")
-UNDERSCORED = r"(?P<underscored>(?<![\w/.-])[^\W\d_][\w-]*_[\w-]*(?![\w/-]|\.\w))"
+DETERMINERS = any_case("a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their")
+ARTICLE = re.compile(rf"(?:{any_case('an?|the')}) +")
+TRUTH = re.compile(rf"{any_case('true (?:when|if)')} +")
+OPERATOR = re.compile(rf"( *, *| +(?:{any_case('and|or')}) +)")
+NOT = any_case("not")
+SINGLE_WORD = re.compile(rf"(?:{NOT} +)?({LETTER}[\w-]*)")
+THIS_IS_A = re.compile(rf" *{any_case('this is')} +({NOT} +)?{any_case('an?')} +({LETTER}[\w -]*)")
+WHOLE_SIDE = re.compile(rf" *({NOT} +)?<?({LETTER}[\w -]*?)>? *")
+VOWEL = re.compile(any_case("a|e|i|o|u"))
+VALUE_PATTERN = re.compile(rf"<(?P<brackets>{LETTER}[^<>]*)>")
+UNDERSCORED = rf"(?P<underscored>(?<![\w/.-]){LETTER}[\w-]*_[\w-]*(?![\w/-]|\.\w))"
 # One word that follows `if` and is no name. The page on names writes `if exist`.
 PLAIN_CONDITIONS = ("exist", "exists")
 
@@ -77,6 +82,8 @@ class Wording:
         if ends and not others and not first.items:
             return self.phrase(first.text, first.node, inner, notes)
         sentence, rest = first_sentence(first.text)
+        # The list goes to a note, so the colon that opened it goes too.
+        sentence = sentence.rstrip(":") if first.items else sentence
         words = self.phrase(sentence, first.node, inner, notes, ends=False)
         if not is_noted(notes, meaning):
             self._note_rest(meaning, [Entry(first.node, rest, first.items, []), *others], inner, notes)
@@ -88,7 +95,7 @@ class Wording:
                 continue
             words = self.phrase(line.text, line.node, inner, notes)
             items = self.items(line, inner, notes)
-            notes.append(Line(f"Note: {words}".strip(" "), items, place(meaning)))
+            notes.append(Line(f"Note: {words or 'this list goes with it:'}", items, place(meaning)))
 
     def _note_kind(self, kind: Optional[Definition], words: str, scope: Scope, notes: List[Line]) -> None:
         if not kind or is_noted(notes, kind):
@@ -106,8 +113,8 @@ class Wording:
     def condition(self, text: str, node: Node, scope: Scope, notes: List[Line]) -> str:
         """The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
         statement, such as "this is an order that arrived after closing time"."""
-        word = re.fullmatch(r"(?:not +)?([^\W\d_][\w-]*)", text, re.I)
-        if word and word.group(1).lower() not in PLAIN_CONDITIONS:
+        word = SINGLE_WORD.fullmatch(text)
+        if word and small(word.group(1)) not in PLAIN_CONDITIONS:
             known(word.group(1), node, scope)
         done, position, after_name = "", 0, False
         for index, masked in enumerate(OPERATOR.split(mask_quoted(text))):
@@ -123,8 +130,8 @@ class Wording:
         return done
 
     def _stated(self, part: str, node: Node, scope: Scope, notes: List[Line]) -> Optional[str]:
-        truth = re.fullmatch(r" *this is +(not +)?an? +([^\W\d_][\w -]*)", part, re.I)
-        found = truth or re.fullmatch(r" *(not +)?<?([^\W\d_][\w -]*?)>? *", part, re.I)
+        truth = THIS_IS_A.fullmatch(part)
+        found = truth or WHOLE_SIDE.fullmatch(part)
         meaning = scope.find(found.group(2)) if found else None
         no = "not " if found and found.group(1) else ""
         if isinstance(meaning, Variable) and not truth:
@@ -137,10 +144,10 @@ class Wording:
 
 
 def name_pattern(scope: Scope):
-    words = "|".join("[ _]+".join(map(re.escape, name.split("_"))) for name in scope.plain_names())
+    words = "|".join("[ _]+".join((any_case(re.escape(word)) for word in name.split("_"))) for name in scope.plain_names())
     name = rf"(?P<name>(?<![\w-])(?:{words})(?![\w-]|\.\w))|" if words else ""
     return re.compile(rf"(?P<code>`[^`]*`)|(?:(?<![\w-])(?P<determiner>{DETERMINERS}) +)?"
-                      rf"(?:<(?P<brackets>[^\W\d_][^<>]*)>|{name}{UNDERSCORED})", re.I)
+                      rf"(?:<(?P<brackets>{LETTER}[^<>]*)>|{name}{UNDERSCORED})")
 
 
 def known(name: str, node: Node, scope: Scope) -> Meaning:
@@ -200,10 +207,10 @@ def after_determiner(determiner: Optional[str], words: str, value: bool) -> str:
         return words
     if value:
         return f"{determiner} {words}"
-    if determiner.lower() not in ("a", "an"):
+    if small(determiner) not in ("a", "an"):
         return f"{determiner} {words[ARTICLE.match(words).end():] if ARTICLE.match(words) else words}"
     if not ARTICLE.match(words) and not TRUTH.match(words):
-        words = f"{'an' if re.match('[aeiou]', words, re.I) else 'a'} {words}"
+        words = f"{'an' if VOWEL.match(words) else 'a'} {words}"
     return (words[:1].upper() if determiner[0] == "A" else words[:1].lower()) + words[1:]
 
 
@@ -222,7 +229,7 @@ def repeated_noun(words: str, match) -> int:
     noun = re.match(r"\w+ +(\w+) +that(?!\w)", words)
     if not noun or words == match.group():
         return 0
-    again = re.match(rf" +{re.escape(noun.group(1))}(?![\w-])", match.string[match.end():], re.I)
+    again = re.match(rf" +{any_case(noun.group(1))}(?![\w-])", match.string[match.end():])
     return again.end() if again else 0
 
 
@@ -231,6 +238,6 @@ def first_sentence(text: str) -> Tuple[str, str]:
     for end in re.finditer(r"[.!?]( +)", text):
         following, sentence = text[end.end():], text[:end.start() + 1]
         is_capital = following[:1].lower() != following[:1]
-        if is_capital and not re.search(r"(?<![^\W\d_])(?:Mr|Mrs|Ms|Dr|St)\.$", sentence):
+        if is_capital and not re.search(rf"(?<!{LETTER})(?:Mr|Mrs|Ms|Dr|St)\.$", sentence):
             return sentence, following
     return text, ""

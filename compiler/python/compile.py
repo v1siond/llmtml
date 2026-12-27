@@ -59,6 +59,9 @@ def check_folders(source: str, output: str) -> None:
     inside, outside = os.path.join(os.path.abspath(source), ""), os.path.join(os.path.abspath(output), "")
     if inside.startswith(outside) or outside.startswith(inside):
         raise Stop("the output folder can't hold the source folder or be inside it")
+    place = Path(os.path.abspath(output))
+    if not next(folder for folder in (place, *place.parents) if folder.exists()).is_dir():
+        raise Stop(f"{output} can't be a folder, because there is a file in its place")
 
 
 def same_targets(folder: Folder) -> List[str]:

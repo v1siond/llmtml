@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple
 import markdown
 from markdown import Line, Step, ended
 from names import Names, defined
-from nodes import Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, content, keyword
+from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content, keyword
 from reader import (assignment, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
                     only_defines, split_condition, statements, title)
 from scope import Scope
@@ -18,6 +18,10 @@ STEPS_OPENING = ("Carry out these steps in order. Read the condition of a step f
                  "and everything under it. When you can't carry out a step, stop there and report the step and the "
                  "reason to whoever gave you these instructions.")
 EXCEPTIONS_OPENING = "These are the only cases in which a rule above is not mandatory."
+ELSE = re.compile(rf"{any_case('else')}(?![\w-]) *(.*)")
+ADD_TO = re.compile(rf"{any_case('add to')} +({LETTER}[\w -]*?) *: *(.+)")
+AND = re.compile(rf" *, *(?:{any_case('and')} +)?| +{any_case('and')} +")
+PROPOSED = re.compile(rf"(?:{any_case('for each|repeat|return|takes')})(?![\w-])")
 
 
 class Translator:
@@ -105,7 +109,7 @@ class Translator:
             if loaded:
                 scope.load(*loaded)
                 continue
-            other = re.fullmatch(r"else(?![\w-]) *(.*)", line.text, re.I) if line.node.type != "plain" else None
+            other = ELSE.fullmatch(line.text) if line.node.type != "plain" else None
             if other and not after_if:
                 raise LlmtmlError(line.node, "else has no if above it")
             found = self._statement(line, other.group(1) if other else None, scope)
@@ -134,10 +138,10 @@ class Translator:
     def _head(self, head: str, line: Entry, scope: Scope) -> List[Step]:
         """The part of a line before its condition: a list that grows, loaded names, or an instruction in words."""
         node, is_tag = line.node, line.node.type == "tag"
-        add = re.fullmatch(r"add to +([^\W\d_][\w -]*?) *: *(.+)", head, re.I) if is_tag else None
+        add = ADD_TO.fullmatch(head) if is_tag else None
         if add:
             return [self._add_to(add.group(1), add.group(2), node, scope)]
-        parts = re.split(r" *, *(?:and +)?| +and +", head, flags=re.I)
+        parts = AND.split(head)
         meanings = [scope.find(part) for part in parts]
         if all(meaning and not isinstance(meaning, Variable) for meaning in meanings):
             return [step for part in parts for step in self._carry_out(known(part, node, scope), node, scope)]
@@ -207,7 +211,7 @@ class Translator:
     def _assignment(self, node: Node, scope: Scope) -> Step:
         name, value = assignment(node) or ("", "")
         if not name:
-            raise LlmtmlError(node, "an instruction written out as text begins with a dash")
+            raise LlmtmlError(node, "an instruction written out as text begins with a dash, and a line that continues it goes further in")
         if not value:
             raise LlmtmlError(node, "a map is only proposed in the language, so it has no translation yet")
         if node.children:
@@ -245,7 +249,7 @@ def check_outside_process(source: Source, nodes: List[Node]) -> None:
 def check_statement(node: Node) -> None:
     if content(node):
         raise LlmtmlError(node, f"<{node.text}> holds content and can't be written among statements")
-    proposed = re.match(r"(?:for each|repeat|return|takes)(?![\w-])", node.text, re.I) if node.type == "tag" else None
+    proposed = PROPOSED.match(node.text) if node.type == "tag" else None
     if proposed:
         raise LlmtmlError(node, f"'{proposed.group()}' is only proposed in the language, so it has no translation yet")
 
