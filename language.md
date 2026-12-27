@@ -1,6 +1,6 @@
 # llmtml language
 
-This is a reference of the llmtml language constructs.
+On this page we list the constructs of the llmtml language.
 
 | | |
 |---|---|

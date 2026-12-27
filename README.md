@@ -1,8 +1,8 @@
 # llmtml reference
 
-llmtml is a language for writing the instructions of an LLM as a program.
+llmtml is a language we use to write the instructions of an LLM as a program.
 
-This reference describes version 0.5.0 of the language. The [changelog](CHANGELOG.md) lists the changes of every version.
+This reference describes version 0.5.0 of the language. We list the changes of every version in the [changelog](CHANGELOG.md).
 
 ## Language
 
@@ -31,13 +31,13 @@ This reference describes version 0.5.0 of the language. The [changelog](CHANGELO
 - [Global concepts](concepts.md)
 - [Global actions](actions.md)
 
-`concepts.md` declares the concepts that every program can load, such as `rule` and `report_message`. `actions.md` declares the named actions that every program can load, such as `accept` and `reject`.
+Every program can load these names. We declare the concepts, such as `rule` and `report_message`, in `concepts.md`, and the named actions, such as `accept` and `reject`, in `actions.md`.
 
-A concept or a named action that only one system uses is declared in a file of that system.
+When only one system uses a concept or a named action, we declare it in a file of that system.
 
 ## Using the reference with your programs
 
-Programs live in their own repository, and that repository brings this reference in any way that suits it. Copying the files works, and so does a git submodule or a plain clone next to the programs. The language asks for nothing more than that the agent can read these pages.
+We keep our programs in their own repository. That repository can bring this reference in any way that suits it. We can copy the files, use a git submodule or put a plain clone next to the programs. The only thing the language needs is that the agent can read these pages.
 
 ## Other
 
