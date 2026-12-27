@@ -1,0 +1,35 @@
+# check order
+
+Runs before an order is sent to the kitchen
+
+## Steps
+
+Carry out these steps in order. Read the condition of a step first: when it is false, skip the step and everything under it. When you can't carry out a step, stop there and report the step and the reason to whoever gave you these instructions.
+
+1. Do this and keep the result as attempts:
+    1. If it exists: load the attempts file.
+    2. If it doesn't exist: create the file with 0.
+2. Set tries to the result of this: load the file, create it with 0 if it doesn't exist.
+3. Do this and keep the result as kept:
+    1. The order goes back to the waiter. Tell the waiter the reason.
+4. Make a list named plates with: soup, bread.
+5. Make an empty list named empty.
+6. Make a list named mine with: cheese, tomato, basil.
+7. Set again to attempts.
+8. If it is summer: add rice to plates.
+9. Load spices from plates.
+10. Write (the value of attempts)-file and read the value of attempts.
+11. If the guest is new:
+    1. If the guest is angry: offer a coffee.
+    2. Wave.
+    3. If the guest is tired:
+        1. Offer a chair.
+        2. Bring a glass of water.
+    4. Smile.
+12. Buy these things.
+    - salt
+    - a person who prepares orders book
+13. Start a person who prepares orders.
+    1. Peel the potatoes.
+14. Read the message about an order that arrived after closing time aloud.
+    - Note: For example, the note a person who prepares orders leaves at night.

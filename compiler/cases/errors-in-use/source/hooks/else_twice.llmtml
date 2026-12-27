@@ -1,0 +1,6 @@
+<if it is late>
+  - stop
+<else>
+  - go on
+<else>
+  - sing

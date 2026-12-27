@@ -1,0 +1,2 @@
+<define caffè>
+  - a drink

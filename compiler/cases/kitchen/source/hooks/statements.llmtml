@@ -1,0 +1,26 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load load_attempts, greet, reject from shared/actions.md>   # a comment
+<load toppings, cook, kitchen_report from shared/concepts.md>
+# another comment
+attempts = load_attempts
+tries = <load the file, create it with 0 if it doesn't exist>
+kept = <reject>
+plates = [soup,bread]
+empty = []
+mine = toppings
+again = attempts
+<add to plates: rice if it is summer>
+<load spices from plates>
+- write <attempts>-file and read <attempts>
+<greet if the guest is new>
+- buy these things
+  [
+    salt,
+    a cook book,
+  ]
+<start a cook>
+  - peel the potatoes
+- read the kitchen_report aloud

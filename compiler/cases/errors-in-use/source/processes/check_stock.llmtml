@@ -1,0 +1,11 @@
+<Process Name>
+  - Check Stock
+<Process description>
+  - Counts what is left.
+<Process Rules>
+  - The cook executes every statement.
+<load late_order from shared/concepts.md>
+<process>
+  - count the plates
+  <if the order is a late_order>
+    <reject>

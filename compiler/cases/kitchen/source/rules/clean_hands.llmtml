@@ -1,0 +1,10 @@
+<load rule, cook from shared/concepts.md>
+<Rule Name>
+  - Clean Hands
+<Rule Description>
+  - Keeps dishes clean
+<rule>
+  - Wash your hands if you touch food.
+  - Every cook wears an apron.
+<exception>
+  - Not between two dishes.
