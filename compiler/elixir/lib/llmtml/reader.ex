@@ -7,7 +7,12 @@ defmodule Llmtml.Reader do
   """
   alias Llmtml.{Definition, Error, Node, Source}
 
-  @reserved "add to|define|else|if|load|start|for each|repeat|return|takes"
+  @reserved Node.any_case("add to|define|else|if|load|start|for each|repeat|return|takes")
+  @define_or_load Node.any_case("define|load")
+  @if_word Node.any_case("if")
+  @load Node.any_case("load")
+  @from Node.any_case("from")
+  @as Node.any_case("as")
 
   def read(path, text) do
     nodes = text |> lines() |> Enum.flat_map(&node(path, &1)) |> tree()
@@ -21,7 +26,7 @@ defmodule Llmtml.Reader do
     |> lines()
     |> Enum.map(fn {line, _number} -> String.trim(line, " ") end)
     |> Enum.find("", &(&1 != "" and not String.starts_with?(&1, "#")))
-    |> String.match?(~r/^<(define|load) [^<>]+>/i)
+    |> String.match?(~r/^<(#{@define_or_load}) [^<>]+>/)
   end
 
   defp check_content(nil, _node), do: :ok
@@ -77,11 +82,27 @@ defmodule Llmtml.Reader do
   defp check_closed(_closed_at, _last, node),
     do: raise(Error, {node, "there is text after the tag, write the instruction as a line that begins with a dash"})
 
-  defp tree([]), do: []
+  # A list can also begin right under its line, without going further in.
+  defp tree(lines), do: lines |> blocks() |> with_lists()
 
-  defp tree([{indent, node} | rest]) do
+  defp with_lists([%{type: :dash} = node, %{type: :plain, text: "["} | _] = [_ | rest]) do
+    {list, others} = Enum.split_while(rest, &(&1.type == :plain and &1.text != "]"))
+    joined(node, list, others)
+  end
+
+  defp with_lists([node | rest]), do: [node | with_lists(rest)]
+  defp with_lists([]), do: []
+
+  defp joined(node, list, [%{type: :plain} = last | others]),
+    do: with_lists([%{node | children: node.children ++ list ++ [last]} | others])
+
+  defp joined(node, list, others), do: [node | list] ++ with_lists(others)
+
+  defp blocks([]), do: []
+
+  defp blocks([{indent, node} | rest]) do
     {block, others} = Enum.split_while(rest, fn {deeper, _node} -> deeper > indent end)
-    [%{node | children: tree(block)} | tree(others)]
+    [%{node | children: tree(block)} | blocks(others)]
   end
 
   defp definitions(nodes) do
@@ -101,7 +122,7 @@ defmodule Llmtml.Reader do
       raise Error, {node, "'#{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -"}
     end
 
-    if name =~ ~r/^(#{@reserved})(?![\p{L}\p{N}_-])/iu do
+    if name =~ ~r/^(#{@reserved})(?![\p{L}\p{N}_-])/u do
       raise Error, {node, "'#{name}' begins with a keyword of the language, so it can't be a name"}
     end
   end
@@ -154,19 +175,31 @@ defmodule Llmtml.Reader do
   defp with_plain_lines(node),
     do: [node | node.children |> Enum.filter(&(&1.type == :plain)) |> Enum.flat_map(&with_plain_lines/1)]
 
-  defp add_line(%{type: :plain} = node, {[], in_list}), do: add_line(node, {[%{entry(node) | text: ""}], in_list})
-  defp add_line(%{type: :plain, text: "["}, {entries, _in_list}), do: {entries, true}
-  defp add_line(%{type: :plain, text: "]"}, {entries, _in_list}), do: {entries, false}
+  defp add_line(%{type: :plain, text: text} = node, {[], in_list}) when text != "[",
+    do: add_line(%{node | children: []}, {[%{entry(node) | text: ""}], in_list})
 
-  defp add_line(%{type: :plain, text: text}, {[entry | rest], true}) do
+  defp add_line(%{type: :plain} = node, {entries, in_list}) do
+    lost = Enum.find(node.children, &(&1.type != :plain))
+
+    if lost do
+      raise Error, {lost, "only plain lines can be written in a list or under a line that continues another one"}
+    end
+
+    entries = if entries == [], do: [%{entry(node) | text: ""}], else: entries
+    add_text(node.text, {entries, in_list})
+  end
+
+  defp add_line(node, {entries, in_list}), do: {[entry(node) | entries], in_list}
+  defp add_text("[", {entries, _in_list}), do: {entries, true}
+  defp add_text("]", {entries, _in_list}), do: {entries, false}
+
+  defp add_text(text, {[entry | rest], true}) do
     item = text |> String.trim_trailing(",") |> String.trim(" ")
     {[%{entry | items: entry.items ++ [item]} | rest], true}
   end
 
-  defp add_line(%{type: :plain, text: text}, {[entry | rest], false}),
+  defp add_text(text, {[entry | rest], false}),
     do: {[%{entry | text: String.trim("#{entry.text} #{text}", " ")} | rest], false}
-
-  defp add_line(node, {entries, in_list}), do: {[entry(node) | entries], in_list}
 
   defp entry(%{type: :tag} = node), do: %{node: node, text: node.text, items: [], children: node.children}
 
@@ -178,7 +211,7 @@ defmodule Llmtml.Reader do
   backticks begins no condition.
   """
   def split_condition(text) do
-    split_at(Regex.run(~r/(?<![\p{L}\p{N}_-])if(?![\p{L}\p{N}_-])/iu, mask_quoted(text), return: :index), text)
+    split_at(Regex.run(~r/(?<![\p{L}\p{N}_-])#{@if_word}(?![\p{L}\p{N}_-])/u, mask_quoted(text), return: :index), text)
   end
 
   defp split_at(nil, text), do: {String.trim(text, " "), ""}
@@ -197,7 +230,7 @@ defmodule Llmtml.Reader do
   def load_parts(node), do: load_parts(node, Node.keyword(node))
 
   defp load_parts(node, "load") do
-    with [_, names, path] <- Regex.run(~r/^load +(.+) +from +(.+)$/i, node.text) do
+    with [_, names, path] <- Regex.run(~r/^#{@load} +(.+) +#{@from} +(.+)$/, node.text) do
       {names |> String.split(",") |> Enum.map(&load_item/1), path}
     end
   end
@@ -205,7 +238,7 @@ defmodule Llmtml.Reader do
   defp load_parts(_node, _keyword), do: nil
 
   defp load_item(text) do
-    [name | new_name] = text |> String.trim(" ") |> String.split(~r/ +as +/i, parts: 2)
+    [name | new_name] = text |> String.trim(" ") |> String.split(~r/ +#{@as} +/, parts: 2)
     {name, List.first(new_name)}
   end
 

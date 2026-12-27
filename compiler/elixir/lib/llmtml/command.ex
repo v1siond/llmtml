@@ -44,10 +44,15 @@ defmodule Llmtml.Command do
       String.starts_with?(inside, outside) or String.starts_with?(outside, inside) ->
         {:error, "the output folder can't hold the source folder or be inside it"}
 
+      not File.dir?(existing(Path.expand(output))) ->
+        {:error, "#{output} can't be a folder, because there is a file in its place"}
+
       true ->
         :ok
     end
   end
+
+  defp existing(path), do: if(File.exists?(path), do: path, else: path |> Path.dirname() |> existing())
 
   defp check_targets(folder) do
     errors =

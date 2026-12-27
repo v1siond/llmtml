@@ -8,4 +8,6 @@ latin.md: the file is not UTF-8 text
 name.llmtml:1: '2nd' can't be a name, a name begins with a letter and holds letters, digits, _ and -
 no_process.llmtml:3: <process> has nothing written under it
 no_title.llmtml:1: <Process Name> has nothing written under it
+number_sign.llmtml:1: 'ⅷ_table' can't be a name, a name begins with a letter and holds letters, digits, _ and -
 twice.llmtml:3: vip is already defined at line 1
+under_text.llmtml:4: only plain lines can be written in a list or under a line that continues another one
