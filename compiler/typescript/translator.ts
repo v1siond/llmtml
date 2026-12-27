@@ -3,7 +3,7 @@ import * as markdown from './markdown.ts'
 import type { Line, Step } from './markdown.ts'
 import { defined } from './names.ts'
 import type { Names } from './names.ts'
-import { content, keyword, LlmtmlError, trim } from './nodes.ts'
+import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
 import type { Entry, Meaning, Node, Source } from './nodes.ts'
 import {
   assignment, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
@@ -16,6 +16,10 @@ const STEPS_OPENING = 'Carry out these steps in order. Read the condition of a s
   "step and everything under it. When you can't carry out a step, stop there and report the step and the reason to " +
   'whoever gave you these instructions.'
 const EXCEPTIONS_OPENING = 'These are the only cases in which a rule above is not mandatory.'
+const ELSE = new RegExp(`^${anyCase('else')}(?![\\p{L}\\p{N}_\\-]) *(.*)$`, 'su')
+const ADD_TO = new RegExp(`^${anyCase('add to')} +(\\p{L}[\\p{L}\\p{N}_ \\-]*?) *: *(.+)$`, 'su')
+const AND = new RegExp(` *, *(?:${anyCase('and')} +)?| +${anyCase('and')} +`)
+const PROPOSED = new RegExp(`^(?:${anyCase('for each|repeat|return|takes')})(?![\\p{L}\\p{N}_\\-])`, 'u')
 
 export class Translator {
   #names: Names
@@ -109,7 +113,7 @@ export class Translator {
         scope.load(names.loaded, names.brought)
         continue
       }
-      const other = line.node.type === 'plain' ? null : /^else(?![\p{L}\p{N}_\-]) *(.*)$/isu.exec(line.text)
+      const other = line.node.type === 'plain' ? null : ELSE.exec(line.text)
       if (other && !afterIf) throw new LlmtmlError(line.node, 'else has no if above it')
       const found = this.#statement(line, other?.[1], scope)
       const last = found.at(-1)
@@ -141,9 +145,9 @@ export class Translator {
   #head(head: string, line: Entry, scope: Scope): Step[] {
     const { node } = line
     const isTag = node.type === 'tag'
-    const add = isTag ? /^add to +(\p{L}[\p{L}\p{N}_ \-]*?) *: *(.+)$/isu.exec(head) : null
+    const add = isTag ? ADD_TO.exec(head) : null
     if (add) return [this.#addTo(add[1], add[2], node, scope)]
-    const parts = head.split(/ *, *(?:and +)?| +and +/i)
+    const parts = head.split(AND)
     const meanings = parts.map((part) => scope.find(part))
     if (meanings.every((meaning) => meaning && meaning.is !== 'variable')) {
       return parts.flatMap((part) => this.#carryOut(known(part, node, scope), node, scope))
@@ -220,7 +224,7 @@ export class Translator {
 
   #assignment(node: Node, scope: Scope): Step {
     const [name, value] = assignment(node) ?? ['', '']
-    if (!name) throw new LlmtmlError(node, 'an instruction written out as text begins with a dash')
+    if (!name) throw new LlmtmlError(node, 'an instruction written out as text begins with a dash, and a line that continues it goes further in')
     if (!value) throw new LlmtmlError(node, 'a map is only proposed in the language, so it has no translation yet')
     if (node.children.length) {
       throw new LlmtmlError(node.children[0], 'nothing can be written under a line that sets a value')
@@ -272,7 +276,7 @@ function checkOutsideProcess(source: Source, nodes: Node[]): void {
 
 function checkStatement(node: Node): void {
   if (content(node)) throw new LlmtmlError(node, `<${node.text}> holds content and can't be written among statements`)
-  const proposed = /^(?:for each|repeat|return|takes)(?![\p{L}\p{N}_\-])/iu.exec(node.type === 'tag' ? node.text : '')
+  const proposed = PROPOSED.exec(node.type === 'tag' ? node.text : '')
   if (!proposed) return
   throw new LlmtmlError(node, `'${proposed[0]}' is only proposed in the language, so it has no translation yet`)
 }

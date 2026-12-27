@@ -1,6 +1,6 @@
 // Translates a folder of llmtml into a folder of instruction files.
 // Run: node compiler/typescript/compile.ts <source folder> <output folder> [--path name=folder]
-import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { Folder } from './folder.ts'
 import { Names } from './names.ts'
@@ -51,9 +51,14 @@ function readArguments(args: string[]): { source: string; output: string; trigge
 function checkFolders(source: string, output: string): void {
   if (!statSync(source, { throwIfNoEntry: false })?.isDirectory()) throw new Stop(`${source} is not a folder`)
   const [inside, outside] = [source, output].map((folder) => join(resolve(folder), '/'))
-  if (!inside.startsWith(outside) && !outside.startsWith(inside)) return
-  throw new Stop("the output folder can't hold the source folder or be inside it")
+  if (inside.startsWith(outside) || outside.startsWith(inside)) {
+    throw new Stop("the output folder can't hold the source folder or be inside it")
+  }
+  if (statSync(existing(resolve(output))).isDirectory()) return
+  throw new Stop(`${output} can't be a folder, because there is a file in its place`)
 }
+
+const existing = (path: string): string => (existsSync(path) ? path : existing(dirname(path)))
 
 function sameTargets(folder: Folder): string[] {
   const first = new Map<string, string>()

@@ -2,12 +2,16 @@
 //
 // A line ends with a line feed, a carriage return or both. A tab goes to the next fourth column, so inside a line
 // the only white space is the space.
-import { content, key, keyword, LlmtmlError, trim, walk } from './nodes.ts'
+import { anyCase, content, key, keyword, LlmtmlError, trim, walk } from './nodes.ts'
 import type { Definition, Entry, Node, Source } from './nodes.ts'
 
 // In every pattern with a wildcard the flag s makes it match the line separators of Unicode, as in the other languages.
-const RESERVED = /^(add to|define|else|if|load|start|for each|repeat|return|takes)(?![\p{L}\p{N}_\-])/iu
-const IF = /(?<![\p{L}\p{N}_\-])if(?![\p{L}\p{N}_\-])/iu
+const RESERVED = new RegExp(
+  `^(?:${anyCase('add to|define|else|if|load|start|for each|repeat|return|takes')})(?![\\p{L}\\p{N}_\\-])`, 'u')
+const OPENING = new RegExp(`^<(?:${anyCase('define|load')}) [^<>]+>`)
+const LOAD = new RegExp(`^${anyCase('load')} +(.+) +${anyCase('from')} +(.+)$`, 's')
+const AS = new RegExp(`^(.*?) +${anyCase('as')} +(.*)$`, 's')
+const IF = new RegExp(`(?<![\\p{L}\\p{N}_\\-])${anyCase('if')}(?![\\p{L}\\p{N}_\\-])`, 'u')
 
 export function read(path: string, text: string): Source {
   const nodes = tree(lines(text).flatMap((line, index) => nodeOf(path, index + 1, line)))
@@ -25,7 +29,7 @@ function checkContent(node: Node): void {
 /** A Markdown file belongs to llmtml when its first line, comments aside, is a definition or a load. */
 export function isLlmtml(text: string): boolean {
   const first = lines(text).map(trim).find((line) => line && !line.startsWith('#')) ?? ''
-  return /^<(define|load) [^<>]+>/i.test(first)
+  return OPENING.test(first)
 }
 
 const lines = (text: string): string[] => text.split(/\r\n|\r|\n/).map(expandTabs)
@@ -69,7 +73,31 @@ function tree(indented: [number, Node][]): Node[] {
     blocks[blocks.length - 1][1].push(node)
     blocks.push([indent, node.children])
   }
-  return roots
+  return withLists(roots)
+}
+
+/** A list can also begin right under its line, without going further in. */
+function withLists(nodes: Node[]): Node[] {
+  const found: Node[] = []
+  let position = 0
+  while (position < nodes.length) {
+    const node = nodes[position]
+    position += 1
+    const children = withLists(node.children)
+    while (node.type === 'dash' && listLength(nodes, position)) {
+      children.push(...nodes.slice(position, position + listLength(nodes, position)))
+      position += listLength(nodes, position)
+    }
+    found.push({ ...node, children })
+  }
+  return found
+}
+
+/** How many lines a list takes from its [ to its ], or 0 when none begins here. */
+function listLength(nodes: Node[], start: number): number {
+  if (nodes[start]?.type !== 'plain' || nodes[start].text !== '[') return 0
+  const end = nodes.findIndex((node, index) => index > start && (node.type !== 'plain' || node.text === ']'))
+  return nodes[end]?.type === 'plain' ? end - start + 1 : 0
 }
 
 function definitions(nodes: Node[]): Definition[] {
@@ -103,6 +131,10 @@ export function entries(node: Node): Entry[] {
     if (child.type !== 'plain') {
       found.push(entry(child))
       continue
+    }
+    const block = child.children.find((one) => !isPlain(one))
+    if (block && (found.length || child.text === '[')) {
+      throw new LlmtmlError(block, 'only plain lines can be written in a list or under a line that continues another one')
     }
     if (!found.length) found.push({ ...entry(child), text: '' })
     if (child.text === '[' || child.text === ']') {
@@ -161,12 +193,12 @@ export const maskQuoted = (text: string): string =>
 
 /** The names and the path of a load tag, or nothing when the tag holds none. */
 export function loadParts(node: Node): { items: [string, string | undefined][]; path: string } | undefined {
-  const parts = keyword(node) === 'load' ? /^load +(.+) +from +(.+)$/is.exec(node.text) : null
+  const parts = keyword(node) === 'load' ? LOAD.exec(node.text) : null
   return parts ? { items: parts[1].split(',').map(loadItem), path: parts[2] } : undefined
 }
 
 function loadItem(text: string): [string, string | undefined] {
-  const parts = /^(.*?) +as +(.*)$/is.exec(trim(text))
+  const parts = AS.exec(trim(text))
   return parts ? [parts[1], parts[2]] : [trim(text), undefined]
 }
 

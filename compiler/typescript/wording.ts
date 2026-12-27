@@ -4,17 +4,23 @@
 // sentence that fits in the line.
 import { firstLetter, lower, upper } from './markdown.ts'
 import type { Line } from './markdown.ts'
-import { LlmtmlError, outputPath, trim } from './nodes.ts'
+import { anyCase, LlmtmlError, outputPath, small, trim } from './nodes.ts'
 import type { Definition, Entry, Meaning, NameTable, Node } from './nodes.ts'
 import { hasStatements, isPlaceholder, isValue, linesOfText, listItems, maskQuoted, title } from './reader.ts'
 import { isSame, place } from './scope.ts'
 import type { Scope } from './scope.ts'
 
-const DETERMINERS = 'a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their'
+const DETERMINERS = anyCase(
+  'a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their')
 const WORD = '\\p{L}\\p{N}_'
-const ARTICLE = /^(?:an?|the) +/i
-const TRUTH = /^true (?:when|if) +/i
-const OPERATOR = /( *, *| +(?:and|or) +)/i
+const ARTICLE = new RegExp(`^(?:${anyCase('an?|the')}) +`)
+const TRUTH = new RegExp(`^${anyCase('true (?:when|if)')} +`)
+const OPERATOR = new RegExp(`( *, *| +(?:${anyCase('and|or')}) +)`)
+const NOT = anyCase('not')
+const SINGLE_WORD = new RegExp(`^(?:${NOT} +)?(\\p{L}[${WORD}\\-]*)$`, 'u')
+const THIS_IS_A = new RegExp(`^ *${anyCase('this is')} +(${NOT} +)?${anyCase('an?')} +(\\p{L}[${WORD} \\-]*)$`, 'u')
+const WHOLE_SIDE = new RegExp(`^ *(${NOT} +)?<?(\\p{L}[${WORD} \\-]*?)>? *$`, 'u')
+const VOWEL = new RegExp(`^(?:${anyCase('a|e|i|o|u')})`)
 const VALUE_PATTERN = /<(?<brackets>\p{L}[^<>]*)>/gu
 const UNDERSCORED = `(?<underscored>(?<![${WORD}\\/.\\-])\\p{L}[${WORD}\\-]*_[${WORD}\\-]*(?![${WORD}\\/\\-]|\\.[${WORD}]))`
 // One word that follows `if` and is no name. The page on names writes `if exist`.
@@ -79,7 +85,9 @@ export class Wording {
     }
     if (ends && !others.length && !first.items.length) return this.phrase(first.text, first.node, inner, notes)
     const [sentence, rest] = firstSentence(first.text)
-    const words = this.phrase(sentence, first.node, inner, notes, { ends: false })
+    // The list goes to a note, so the colon that opened it goes too.
+    const opening = first.items.length ? sentence.replace(/:+$/, '') : sentence
+    const words = this.phrase(opening, first.node, inner, notes, { ends: false })
     if (!isNoted(notes, meaning)) this.#noteRest(meaning, [{ ...first, text: rest }, ...others], inner, notes)
     return words
   }
@@ -88,7 +96,7 @@ export class Wording {
     for (const line of lines.filter(({ text, items }) => text || items.length)) {
       const words = this.phrase(line.text, line.node, inner, notes)
       const items = this.items(line, inner, notes)
-      notes.push({ text: trim(`Note: ${words}`), items, place: place(meaning) })
+      notes.push({ text: `Note: ${words || 'this list goes with it:'}`, items, place: place(meaning) })
     }
   }
 
@@ -109,8 +117,8 @@ export class Wording {
   /** The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
    * statement, such as "this is an order that arrived after closing time". */
   condition(text: string, node: Node, scope: Scope, notes: Line[]): string {
-    const word = /^(?:not +)?(\p{L}[\p{L}\p{N}_\-]*)$/iu.exec(text)?.[1]
-    if (word && !PLAIN_CONDITIONS.includes(word.toLowerCase())) known(word, node, scope)
+    const word = SINGLE_WORD.exec(text)?.[1]
+    if (word && !PLAIN_CONDITIONS.includes(small(word))) known(word, node, scope)
     let position = 0
     let afterName = false
     return maskQuoted(text).split(OPERATOR).map((masked, index) => {
@@ -125,8 +133,8 @@ export class Wording {
   }
 
   #stated(part: string, node: Node, scope: Scope, notes: Line[]): string | undefined {
-    const truth = /^ *this is +(not +)?an? +(\p{L}[\p{L}\p{N}_ \-]*)$/iu.exec(part)
-    const found = truth ?? /^ *(not +)?<?(\p{L}[\p{L}\p{N}_ \-]*?)>? *$/iu.exec(part)
+    const truth = THIS_IS_A.exec(part)
+    const found = truth ?? WHOLE_SIDE.exec(part)
     const meaning = found ? scope.find(found[2]) : undefined
     const no = found?.[1] ? 'not ' : ''
     if (meaning?.is === 'variable' && !truth) return `${meaning.name} is ${no}true`
@@ -137,11 +145,11 @@ export class Wording {
 }
 
 function namePattern(scope: Scope): RegExp {
-  const words = scope.plainNames().map((name) => name.split('_').map(escape).join('[ _]+')).join('|')
+  const words = scope.plainNames().map((name) => name.split('_').map(escape).map(anyCase).join('[ _]+')).join('|')
   const name = words ? `(?<name>(?<![${WORD}\\-])(?:${words})(?![${WORD}\\-]|\\.[${WORD}]))|` : ''
   return new RegExp(
     `(?<code>\`[^\`]*\`)|(?:(?<![${WORD}\\-])(?<determiner>${DETERMINERS}) +)?` +
-    `(?:<(?<brackets>\\p{L}[^<>]*)>|${name}${UNDERSCORED})`, 'giu')
+    `(?:<(?<brackets>\\p{L}[^<>]*)>|${name}${UNDERSCORED})`, 'gu')
 }
 
 const escape = (word: string): string => word.replace(/[\\^$.*+?()[\]{}|]/g, (mark) => `\\${mark}`)
@@ -200,8 +208,8 @@ function endsWithName(part: string, scope: Scope): boolean {
 function afterDeterminer(determiner: string | undefined, words: string, value: boolean): string {
   if (!determiner) return words
   if (value) return `${determiner} ${words}`
-  if (!/^an?$/i.test(determiner)) return `${determiner} ${words.replace(ARTICLE, '')}`
-  const fitting = /^[aeiou]/i.test(words) ? 'an' : 'a'
+  if (!['a', 'an'].includes(small(determiner))) return `${determiner} ${words.replace(ARTICLE, '')}`
+  const fitting = VOWEL.test(words) ? 'an' : 'a'
   const opened = ARTICLE.test(words) || TRUTH.test(words) ? words : `${fitting} ${words}`
   return firstLetter(opened, determiner.startsWith('A') ? upper : lower)
 }
@@ -218,7 +226,7 @@ function sentenceCase(words: string, done: string): string {
 function repeatedNoun(words: string, match: Match): number {
   const noun = /^[\p{L}\p{N}_]+ +([\p{L}\p{N}_]+) +that(?![\p{L}\p{N}_])/u.exec(words)?.[1]
   if (!noun || words === match.whole) return 0
-  return new RegExp(`^ +${escape(noun)}(?![${WORD}\\-])`, 'iu').exec(match.after)?.[0].length ?? 0
+  return new RegExp(`^ +${anyCase(noun)}(?![${WORD}\\-])`, 'u').exec(match.after)?.[0].length ?? 0
 }
 
 /** A sentence ends before a capital letter, and a title such as "Mr." ends none. */

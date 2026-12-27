@@ -40,10 +40,29 @@ export const content = (node: Node): string | undefined =>
 
 /** The first word of a tag. */
 export const keyword = (node: Node): string | undefined =>
-  node.type === 'tag' ? node.text.split(' ')[0].toLowerCase() : undefined
+  node.type === 'tag' ? small(node.text.split(' ')[0]) : undefined
 
 /** Names ignore case, and a space is the same as an underscore. */
-export const key = (name: string): string => trim(name).replace(/[ _]+/g, '_').toLowerCase()
+export const key = (name: string): string => small(trim(name).replace(/[ _]+/g, '_'))
+
+/** The text in small letters. We don't leave this to the language, because each one ignores case in its own way. For us
+ * two letters are the same one only when each is the capital or the small letter of the other, so İ, ß and ς are the
+ * same as no other letter. */
+export const small = (text: string): string => [...text].map(smallLetter).join('')
+
+/** A pattern that finds the words in small letters and in capitals. */
+export const anyCase = (words: string): string => [...words].map(bothCases).join('')
+
+function bothCases(letter: string): string {
+  const [one, other] = [smallLetter(letter), capital(letter)]
+  return one === other ? one : `[${one}${other}]`
+}
+
+const smallLetter = (letter: string): string =>
+  letter.toLowerCase().toUpperCase() === letter ? letter.toLowerCase() : letter
+
+const capital = (letter: string): string =>
+  letter.toUpperCase().toLowerCase() === letter ? letter.toUpperCase() : letter
 
 export const walk = (nodes: Node[]): Node[] => nodes.flatMap((node) => [node, ...walk(node.children)])
 
