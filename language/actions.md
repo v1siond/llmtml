@@ -12,27 +12,27 @@ An action is an instruction that the agent carries out.
 action if condition            (5)
 ```
 
-1) Executes a named action that the program declared or loaded. Several of them may share one tag: `<reject and finish_hook>`.
-2) Executes the [process](processes.md) that has that name and that the program loaded.
-3) An instruction written out as text. The agent does what the line says.
+1) Executes a named action that the program declared or loaded. We can put several of them in one tag: `<reject and finish_hook>`.
+2) Executes the loaded [process](processes.md) that has that name.
+3) An instruction written out as text, so the agent does what the line says.
 4) Starts another agent, which carries out its own instructions.
 5) Any of the forms above, executed only when condition is true: `<reject if the order has no items>`, `- call the waiter if the table is waiting`.
 
 ### Explanation
 
-A tag is for what the program already knows: a [keyword](keywords.md) of the language, or a name that the program declared or loaded. An instruction that is only text is a line that begins with a dash.
+We use a tag for what the program already knows: a [keyword](keywords.md) of the language, or a name that the program declared or loaded. When an instruction is only text, we write it on a line that begins with a dash.
 
-A [load](load.md) statement makes a named action or a process a word of the program. From that line on, a tag that begins with the name executes it, and nothing is written in front of the name.
+When we introduce a named action or a process with a [load](load.md) statement, it becomes a word of the program. From that line on, we execute it with a tag that begins with its name. We write nothing in front of the name.
 
-An action belongs to the tag it is indented under, and is executed when the block of that tag is executed. An action with no tag above it belongs to the program.
+An action belongs to the tag we indent it under, so the agent executes it when it executes the block of that tag. When an action has no tag above it, it belongs to the program.
 
-One instruction, or a few short ones separated by commas, may share one action. Several instructions are written as several actions.
+We can write one instruction in an action, or a few short ones separated by commas. When we have several instructions, we write several actions.
 
-A dash line under a tag that holds content, such as `<Process Rules>` or `<rule>`, is an item of that content and is never executed. See [tags](tags.md).
+A dash line under a tag that holds content, such as `<Process Rules>` or `<rule>`, is an item of that content, so the agent never executes it. See [tags](tags.md).
 
 ### Named actions
 
-A named action is a declaration that gives a name to something the agent does.
+A named action is a declaration where we give a name to something the agent does.
 
 ```
 <define name>           (1)
@@ -44,11 +44,11 @@ A named action is a declaration that gives a name to something the agent does.
 ```
 
 1) The name stands for what text tells the agent to do.
-2) The name stands for a sequence of actions. They are executed where the name begins a tag or is used as a value.
+2) The name stands for a sequence of actions. The agent executes them where the name begins a tag or where we use it as a value.
 
-A named action executes nothing by itself. It is executed where a program uses its name. It is shorter than a [process](processes.md), which has several steps and rules of its own, and it differs from a [rule](rules.md), which the agent follows in any context.
+A named action doesn't execute anything by itself. The agent executes it where a program uses its name. It is shorter than a [process](processes.md), which has several steps and its own rules. It is also different from a [rule](rules.md), because the agent follows a rule in any context.
 
-Named actions that several programs share are kept in one file, and each program introduces the ones it uses with [load](load.md). The [global actions](../actions.md) of this reference can be loaded by every program.
+We keep the named actions that several programs share in one file. Each program introduces the ones it uses with [load](load.md). Every program can load the [global actions](../actions.md) of this reference.
 
 ### Keywords
 
