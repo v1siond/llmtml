@@ -1,0 +1,12 @@
+<Process Name>
+  - Serve
+<process>
+  # an action of this process sets a value too
+  <define lay_table>
+    - lay the table
+    forks = 2
+  <lay_table>
+  - polish every knife/the <forks>
+  - serve everybody on the <chairs>
+  - put a plate in front of every <names>
+  - tell <names> to start

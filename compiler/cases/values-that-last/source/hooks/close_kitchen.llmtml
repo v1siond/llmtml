@@ -1,0 +1,24 @@
+<Hook Name>
+  - close the kitchen
+<load count_plates, order_food, serve from processes>
+<load add_salt from shared/actions.md>
+# a value that is set inside a block, and inside a block of that block
+<if it is late>
+  tables = 4
+  <if it is a monday>
+    late_tables = 2
+- write <tables> and <late_tables> on the board
+# a process is part of this program, so its values stay too
+<count_plates>
+- put <plates> on the shelf
+<order_food>
+- order more from the supplier
+<add_salt>
+Chairs = 2
+names = [eva]
+<serve>
+# the name is loaded again after its value, so its meaning counts
+soup = cold
+- taste <soup>
+<load soup from shared/food.md>
+- taste the soup again

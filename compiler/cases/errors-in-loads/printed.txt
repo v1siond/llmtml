@@ -1,0 +1,8 @@
+file.llmtml:1: shared/none.md is not in the source folder
+folder.llmtml:1: nowhere/processes is not in the source folder
+kind.llmtml:1: pen was never loaded or defined above this line
+meaning.llmtml:2: reject already has a meaning in this file, from shared/actions.md:1
+name.llmtml:1: shared/actions.md does not define refuse
+outside.llmtml:1: ../source/shared/actions.md is not in the source folder
+process.llmtml:1: shared has no process named refuse
+under.llmtml:2: nothing can be written under a load statement

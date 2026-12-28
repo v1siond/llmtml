@@ -1,0 +1,23 @@
+<Hook Name>
+  - open the kitchen
+<load retry_order, prepare, check_back, date, next_day, book_benches, lay_benches, formula from shared/actions.md>
+<load serve from processes>
+# an action is part of this program, and so is an action that it carries out
+<retry_order>
+- write <attempts> in the book
+<prepare>
+- thank <names>
+- write the formula on the wall
+soup = cold
+<load order_food from processes>
+- cook <soup>
+# a value inside a condition under a line of an action
+<check_back>
+- count <spoons>
+# the program had another meaning for this name, and the action sets it
+- write <date> on the menu
+<next_day>
+- write <date> on the label
+<book_benches>
+<lay_benches>
+<serve>

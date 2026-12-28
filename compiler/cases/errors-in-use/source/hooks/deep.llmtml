@@ -1,0 +1,5 @@
+<define check_back>
+  - wait for the waiter
+    <if the waiter is ill>
+      - close the kitchen
+- in the morning check_back

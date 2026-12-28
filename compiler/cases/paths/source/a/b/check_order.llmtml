@@ -1,0 +1,5 @@
+<load late_order from shared_folder_path/concepts.md>
+<load close_day from shared_folder_path/processes>
+<load late_order as overdue from common/concepts.md>
+<close_day if this is a late_order>
+- drop the overdue

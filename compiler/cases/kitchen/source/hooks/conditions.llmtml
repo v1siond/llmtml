@@ -1,0 +1,28 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load late_order, vegetarian, cook, waiter, table from shared/concepts.md>
+<load reject, close_order from shared/actions.md>
+<reject and close_order if this is a late_order and it is unpaid>
+- call the waiter if the table is waiting
+attempts = 0
+<if attempts > 3>
+  - stop
+<else if attempts == 3>
+  - warn the cook
+<else>
+  - go on
+  - sing
+- add basil if vegetarian
+- add basil if this is a vegetarian
+- add meat if not vegetarian
+- stop if not late_order or cook
+- stop if you're a cook or waiter
+- delete the file if exist
+<ask the guest: why? if the plate is full?>
+  - take the plate
+<if it rains>
+  <if the door is open>
+    - close the door
+- say "come if you can"

@@ -1,0 +1,4 @@
+source
+{output}
+--path
+common=./shared/../shared/

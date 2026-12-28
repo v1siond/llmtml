@@ -1,0 +1,68 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load load_attempts, greet, reject from shared/actions.md>   # a comment
+<load toppings, cook, kitchen_report from shared/concepts.md>
+# another comment
+attempts = load_attempts
+tries = <load the file, create it with 0 if it doesn't exist>
+kept = <reject>
+plates = [soup,bread]
+empty = []
+mine = toppings
+again = attempts
+<add to plates: rice if it is summer>
+<load spices from plates>
+- write <attempts>-file and read <attempts>
+<greet if the guest is new>
+- buy these things
+  [
+    salt,
+    a cook book,
+  ]
+<start a cook>
+  - peel the potatoes
+- read the kitchen_report aloud
+- write the plan of the day. It holds:
+[
+  the menu,
+  the <toppings>
+]
+- stop
+- go through the shelves:
+  - write what is missing
+[
+  the shelf with salt,
+  the shelf with rice
+]
+# an action that ends in a condition doesn't decide about the block under it
+<define wash>
+  - wash the plates if they are dirty
+<define greet_back>
+  <if the guest waves>
+    - wave back
+  <else>
+    - smile
+<wash>
+  - put them on the shelf
+- wash
+  - dry the glasses
+<greet_back>
+  - open the door
+<reject and wash>
+  - turn off the tap
+<wash if it is late>
+  - count the plates
+# a value with more than one line, and a list that is read with the names of its own file
+<load cost, herbs, day, cheeses from shared/concepts.md>
+<define basil_leaf>
+  - the waiter of the evening
+- pay the cost
+<cost>
+price = cost
+- offer <herbs>
+mine = herbs
+- open on <day>
+- buy cheeses
+bought = cheeses

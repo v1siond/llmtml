@@ -1,0 +1,36 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load late_order, cook, waiter, kitchen_report, rule, table, table_number, owner, toppings from shared/concepts.md>
+<load late_order as overdue, pen, pen red_pen from shared/concepts.md>
+<load fill_book, close_order from shared/actions.md>
+- set every late_order aside, and a Late Order too
+- greet the vip
+<define vip>
+  - a guest with a reservation
+- drop the overdue
+- send a kitchen_report to the guest
+- cooking starts when the cook-book is open
+- start a waiter helper
+- write <table>-bill and clean the table
+- wipe table_number and leave the table number sign
+- follow the rule
+- sign with <red_pen> today
+- call the owner today
+- put the toppings on the pizza
+- wave goodbye. close_order
+- ask "tell me if it is hot" and run `cook my_file` on food/cook/list.txt
+- choose the cook/waiter of the day
+<fill_book for the bar if it is monday>
+<fill_book for the kitchen if it is tuesday>
+<define hand-wash>
+  - a wash with cold water
+- begin with a hand-wash
+<define basket>
+  - a basket with these things:
+  [
+    lemons,
+    mint
+  ]
+- leave the basket at the door
