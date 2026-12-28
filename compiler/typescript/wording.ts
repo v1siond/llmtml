@@ -17,7 +17,7 @@ const ARTICLE = new RegExp(`^(?:${anyCase('an?|the')}) +`)
 const A_THING = new RegExp(`^${anyCase('an?')} +`)
 const TRUTH = new RegExp(`^${anyCase('true (?:when|if)')} +`)
 const AND_OR = new RegExp(`(?<![${WORD}\\-])(?:${anyCase('and|or')})(?![${WORD}\\-])`, 'u')
-const OPERATOR = new RegExp(`( *, *| +(?:${anyCase('and|or')}) +)`)
+const OPERATOR = new RegExp(`( *, *(?:(?:${anyCase('and|or')}) +)?| +(?:${anyCase('and|or')}) +)`)
 const NOT = anyCase('not')
 const SINGLE_WORD = new RegExp(`^(?:${NOT} +)?(\\p{L}[${WORD}\\-]*)$`, 'u')
 const THIS_IS_A = new RegExp(`^ *${anyCase('this is')} +(${NOT} +)?${anyCase('an?')} +(\\p{L}[${WORD} \\-]*)$`, 'u')
@@ -51,7 +51,7 @@ export class Wording {
       const match = matchOf(found, text)
       done += text.slice(position, found.index)
       const words = this.#replacement(match, node, scope, notes, ends)
-      position = found.index + match.whole.length + repeatedNoun(words, match)
+      position = found.index + match.whole.length + repeatedNoun(words, match) + extraStop(words, match.after)
       done += words === match.whole ? words : fittedIn(words, match, scope)
       pattern.lastIndex = position
     }
@@ -265,6 +265,10 @@ function checkUsable(one: Definition, node: Node, scope: Scope): void {
 }
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))
+
+/** A path that ends in dots needs no full stop after it, because one more dot would make another path. */
+const extraStop = (words: string, rest: string): number =>
+  words.endsWith('.') && /^\.(?![\p{L}\p{N}_.])/u.test(rest) ? 1 : 0
 
 function statement(words: string, no: string, scope: Scope): string {
   if (TRUTH.test(words)) return inBrackets(words.replace(TRUTH, ''), scope)

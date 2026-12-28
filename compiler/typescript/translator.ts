@@ -165,7 +165,8 @@ export class Translator {
     const isTag = node.type === 'tag'
     const add = isTag ? ADD_TO.exec(head) : null
     if (add) return [this.#addTo(add[1], add[2], node, scope)]
-    const parts = withoutStop(head).split(AND)
+    const said = withoutStop(head)
+    const parts = said.split(AND)
     const meanings = parts.map((part) => scope.find(part))
     if (meanings.every((meaning) => meaning && meaning.is !== 'variable' && (isTag || !scope.isOwn(meaning)))) {
       checkNoList(line)
@@ -175,8 +176,8 @@ export class Translator {
       parts.forEach((part) => known(part, node, scope))
       throw new LlmtmlError(node, `${head} holds a variable, and a variable can't be carried out`)
     }
-    const leading = isTag ? leadingNames(head, scope) : []
-    if (leading.length) return this.#runEach(leading, node, scope) ?? [this.#sentence('', leading, head, node, scope)]
+    const leading = isTag ? leadingNames(said, scope) : []
+    if (leading.length) return this.#runEach(leading, node, scope) ?? [this.#sentence('', leading, said, node, scope)]
     const notes: Line[] = []
     const text = this.#wording.phrase(head, node, scope, notes)
     const items = this.#wording.items(line, scope, notes).map((item) => ({ text: item, items: [] }))
@@ -189,12 +190,10 @@ export class Translator {
     if (!leading.every(({ meaning }) => meaning.is === 'source') && !leading.every(({ words }) => isBare(words))) return undefined
     return leading.flatMap(({ meaning, words }) => {
       const notes: Line[] = []
-      const text = isBare(words) ? '' : this.#wording.phrase(words, node, scope, notes)
+      const text = isBare(words) ? '' : this.#wording.phrase(words, node, scope, notes, { ends: false })
       const steps = this.#carryOut(meaning, node, scope)
       if (meaning.is !== 'source') return steps
-      const [step] = steps
-      const opening = `carry out ${title(meaning)}`
-      return [{ ...step, text: `${opening}${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }]
+      return [withWords(steps[0], `carry out ${title(meaning)}`, text, notes)]
     })
   }
 
@@ -208,7 +207,7 @@ export class Translator {
     let text = opening
     leading.forEach(({ meaning, name, words }, index) => {
       const spaced = name.replaceAll('_', ' ')
-      text += spaced + this.#wording.phrase(words, node, scope, notes) + (joints[index] ?? '')
+      text += spaced + this.#wording.phrase(words, node, scope, notes, { ends: false }) + (joints[index] ?? '')
       if (meanings.has(meaning)) return
       meanings.add(meaning)
       clauses.push(clause(spaced, this.#carryOut(meaning, node, scope)))
@@ -323,12 +322,13 @@ export class Translator {
       return { text: `set ${name} to the result of this:`, notes, steps: this.#carryOut(meaning, node, scope) }
     }
     // An instruction that begins with a name is read the same as a tag.
-    const leading = inBrackets && !meaning ? leadingNames(text, scope) : []
+    const said = withoutStop(text)
+    const leading = inBrackets && !meaning ? leadingNames(said, scope) : []
     if (leading.length) {
       const steps = this.#runEach(leading, node, scope)
       return steps
         ? { text: `set ${name} to the result of this:`, notes, steps }
-        : this.#sentence(`set ${name} to the result of this: `, leading, text, node, scope)
+        : this.#sentence(`set ${name} to the result of this: `, leading, said, node, scope)
     }
     const opening = inBrackets && !meaning ? `set ${name} to the result of this: ` : `set ${name} to `
     const words = this.#wording.phrase(inBrackets && meaning ? `<${text}>` : text, node, scope, notes)
@@ -364,6 +364,17 @@ function checkStatement(node: Node): void {
   const proposed = PROPOSED.exec(node.type === 'tag' ? node.text : '')
   if (!proposed) return
   throw new LlmtmlError(node, `'${proposed[0]}' is only proposed in the language, so it has no translation yet`)
+}
+
+/** The step of a process with the words of its tag after its name, and its description after that. After a path that ends
+ * in dots the description is a note, because one more dot would make another path. */
+function withWords(step: Step, opening: string, words: string, notes: Line[]): Step {
+  const description = step.text.slice(opening.length)
+  if (description && words.endsWith('.')) {
+    const note = { text: `Note: ${description.slice(2)}`, items: [] }
+    return { ...step, text: opening + words, notes: [...notes, note, ...step.notes] }
+  }
+  return { ...step, text: opening + words + description, notes: [...notes, ...step.notes] }
 }
 
 const isBare = (words: string): boolean => /^\.*[ ,:;!?]*$/.test(words)
