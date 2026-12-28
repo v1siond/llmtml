@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Tuple
 
 from folder import Folder
 from nodes import Definition, LlmtmlError, Meaning, Node, Source, Variable, content, key, keyword, walk
-from reader import assignment, file_name, is_process, load_parts, only_defines, title
+from reader import assignment, check_name, file_name, is_process, load_parts, only_defines, title
 from scope import is_same, merge, place
 
 
@@ -44,7 +44,9 @@ class Names:
         loaded: Dict[str, Meaning] = {}
         for name, new_name in items:
             meaning = self._meaning(node, target, name, own)
-            new_key = key(new_name or (meaning.name if isinstance(meaning, Definition) else name))
+            known_as = new_name or (meaning.name if isinstance(meaning, Definition) else name)
+            check_name(known_as, node)
+            new_key = key(known_as)
             if new_key in own and not is_same(own[new_key], meaning):
                 raise LlmtmlError(node, f"{new_key} already has a meaning in this file, from {place(own[new_key])}")
             loaded[new_key] = own[new_key] = meaning

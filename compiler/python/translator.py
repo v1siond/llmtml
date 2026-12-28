@@ -9,11 +9,12 @@ import markdown
 from markdown import Line, Step, ended
 from names import Names, defined
 from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content, keyword
-from reader import (assignment, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
+from reader import (assignment, check_name, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
                     only_defines, split_condition, statements, title)
 from scope import Scope
-from wording import Wording, begins_with_value, known
+from wording import Wording, begins_with_value, is_concept, known
 
+NAME_END = re.compile(r"(?<=[\w-])(?![\w/-]|\.\w)")
 STEPS_OPENING = ("Carry out these steps in order. Read the condition of a step first: when it is false, skip the step "
                  "and everything under it. When you can't carry out a step, stop there and report the step and the "
                  "reason to whoever gave you these instructions.")
@@ -165,7 +166,7 @@ class Translator:
             for part in parts:
                 known(part, node, scope)
             raise LlmtmlError(node, f"{head} holds a variable, and a variable can't be carried out")
-        leading = leading_names(parts, head, scope) if is_tag else []
+        leading = leading_names(head, scope) if is_tag else []
         if leading:
             return [step for one in leading for step in self._with_words(*one, node, scope)]
         notes: List[Line] = []
@@ -173,17 +174,17 @@ class Translator:
         items = [Line(item) for item in self._wording.items(line, scope, notes)]
         return [Step(text, items + notes, as_written=begins_with_value(head, scope))]
 
-    def _with_words(self, meaning: Meaning, name: str, words: str, node: Node, scope: Scope) -> List[Step]:
+    def _with_words(self, meaning: Meaning, name: str, words: str, ending: str, node: Node, scope: Scope) -> List[Step]:
         """`<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it."""
-        if not words:
-            return self._carry_out(meaning, node, scope)
         notes: List[Line] = []
         text = self._wording.phrase(words, node, scope, notes)
         steps = self._carry_out(meaning, node, scope)
+        if re.fullmatch(r"[ .,:;!?]*", words):
+            return steps
         if not isinstance(meaning, Source):
-            return [Step(f"{name.replace('_', ' ')} {text}:", notes, steps)]
+            return [Step(name.replace("_", " ") + text + ending, notes, steps)]
         opening = f"carry out {title(meaning)}"
-        return [Step(f"{opening} {text}{steps[0].text[len(opening):]}", notes + steps[0].notes, steps[0].steps)]
+        return [Step(f"{opening}{text}{steps[0].text[len(opening):]}", notes + steps[0].notes, steps[0].steps)]
 
     def _add_to(self, name: str, item: str, node: Node, scope: Scope) -> Step:
         notes: List[Line] = []
@@ -212,7 +213,7 @@ class Translator:
         """The kind of an action goes under its first step. An action of one sentence is named by its text."""
         if not steps:
             return
-        is_sentence = len(steps) == 1 and not steps[0].steps and ". " not in steps[0].text
+        is_sentence = len(steps) == 1 and not steps[0].steps and not re.search(r"\. |:$", steps[0].text)
         text = steps[0].text.rstrip(".") if is_sentence else action.name.replace("_", " ")
         self._wording.note_kind(action, text, scope, steps[0].notes)
 
@@ -244,6 +245,8 @@ class Translator:
 
     def _assignment(self, node: Node, scope: Scope) -> Step:
         name, value = assignment(node) or ("", "")
+        if value:
+            check_name(name, node)
         if not name:
             raise LlmtmlError(node, "an instruction written out as text begins with a dash, and a line that continues it goes further in")
         if not value:
@@ -270,8 +273,15 @@ class Translator:
             return Step(f"make a list named {name} with: {', '.join(words)}", notes)
         if written:
             return Step(f"make an empty list named {name}")
+        if isinstance(meaning, Definition) and not is_value(meaning) and is_concept(meaning):
+            return Step(f"set {name} to {self._wording.concept(meaning, node, scope, notes)}", notes)
         if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
             return Step(f"do this and keep the result as {name}:", steps=self._carry_out(meaning, node, scope))
+        # An instruction that begins with a name carries it out, the same as a tag does.
+        leading = leading_names(text, scope) if in_brackets and not meaning else []
+        if leading:
+            steps = [step for one in leading for step in self._with_words(*one, node, scope)]
+            return Step(f"do this and keep the result as {name}:", steps=steps)
         opening = f"set {name} to the result of this: " if in_brackets and not meaning else f"set {name} to "
         text = f"<{text}>" if in_brackets and meaning else text
         return Step(opening + self._wording.phrase(text, node, scope, notes), notes)
@@ -297,19 +307,24 @@ def check_statement(node: Node) -> None:
         raise LlmtmlError(node, f"'{proposed.group()}' is only proposed in the language, so it has no translation yet")
 
 
-def leading_names(parts: List[str], head: str, scope: Scope) -> List[Tuple[Meaning, str, str]]:
-    """`<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the
-    whole line begins with one."""
-    each = [leading_name(part, scope) for part in parts]
-    return [one for one in (each if all(each) else [leading_name(head, scope)]) if one]
+def leading_names(head: str, scope: Scope) -> List[Tuple[Meaning, str, str, str]]:
+    """The names a line begins with, each with its meaning, the words after it and what ends the step.
+
+    `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the
+    whole line begins with one, so the step says which of its words the steps under it explain."""
+    each = [leading_name(part, scope) for part in AND.split(head)]
+    if all(each):
+        return [(*one, ":") for one in each if one]
+    first = leading_name(head, scope)
+    if not first:
+        return []
+    return [(*first, f", where {first[1].replace('_', ' ')} means this:")]
 
 
 def leading_name(text: str, scope: Scope) -> Optional[Tuple[Meaning, str, str]]:
-    """The meaning of the name that a text begins with, the name and the words after it."""
-    words = text.split(" ")
-    for count in range(len(words), 0, -1):
-        name = " ".join(words[:count])
-        meaning = scope.find(name)
+    """The longest name that a text begins with. A name ends where its letters end."""
+    for end in reversed([found.start() for found in NAME_END.finditer(text)]):
+        meaning = scope.find(text[:end])
         if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
-            return meaning, name, " ".join(words[count:])
+            return meaning, text[:end], text[end:]
     return None

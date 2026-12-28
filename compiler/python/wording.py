@@ -89,6 +89,12 @@ class Wording:
         self.note_kind(meaning, words.rstrip("."), scope, notes)
         return words
 
+    def concept(self, one: Definition, node: Node, scope: Scope, notes: List[Line]) -> str:
+        """What a value holds when it is a concept."""
+        words = self.meaning(one, node, scope, notes, ends=False).rstrip(".")
+        words = words[:1].lower() + words[1:]
+        return f"{words}, and to false when it isn't" if TRUTH.match(words) else words
+
     def value(self, one: Definition, node: Node, scope: Scope, notes: List[Line]) -> List[str]:
         """What a value holds: its items, or its text as the only one. Everything else written with it goes to the
         notes."""
@@ -140,7 +146,8 @@ class Wording:
         if word and small(word.group(1)) not in PLAIN_CONDITIONS:
             known(word.group(1), node, scope)
         done, position, after_name = "", 0, False
-        for index, masked in enumerate(OPERATOR.split(mask_quoted(text))):
+        sides = OPERATOR.split(mask_quoted(text))
+        for index, masked in enumerate(sides):
             part = text[position:position + len(masked)]
             position += len(masked)
             if index % 2:
@@ -148,12 +155,13 @@ class Wording:
                 continue
             # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when
             # its meaning is one that can be true.
-            stated = self._stated(part, after_name, node, scope, notes)
+            stated = self._stated(part, after_name, index < len(sides) - 1, node, scope, notes)
             done += self.phrase(part, node, scope, notes, ends=False) if stated is None else stated
             after_name = after_name if stated is not None else ends_with_name(part, scope)
         return done
 
-    def _stated(self, part: str, leans: bool, node: Node, scope: Scope, notes: List[Line]) -> Optional[str]:
+    def _stated(self, part: str, leans: bool, goes_on: bool, node: Node, scope: Scope,
+                notes: List[Line]) -> Optional[str]:
         truth = THIS_IS_A.fullmatch(part)
         found = truth or WHOLE_SIDE.fullmatch(part)
         meaning = scope.find(found.group(2)) if found else None
@@ -164,7 +172,18 @@ class Wording:
             return None
         if (truth or leans) and not TRUTH.match(meaning.entries[0].text):
             return None
-        return statement(self.meaning(meaning, node, scope, notes, ends=False).rstrip("."), no, scope)
+        words = self.meaning(meaning, node, scope, notes, ends=False).rstrip(".")
+        if not no or not TRUTH.match(words):
+            return statement(words, no, scope)
+        # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
+        denied = f"it is not true that {statement(words, '', scope)}"
+        return f"({denied})" if goes_on else denied
+
+
+def is_concept(one: Definition) -> bool:
+    """Says whether a definition is a concept that a value can hold: a thing, or something that is true or false."""
+    text = one.entries[0].text
+    return not has_statements(one) and bool(re.match(rf"{any_case('an?')} +", text) or TRUTH.match(text))
 
 
 def name_pattern(scope: Scope):
@@ -250,7 +269,7 @@ def is_noted(notes: List[Line], meaning: Definition) -> bool:
 
 def statement(words: str, no: str, scope: Scope) -> str:
     if TRUTH.match(words):
-        return ("it is not true that " if no else "") + in_brackets(TRUTH.sub("", words, count=1), scope)
+        return in_brackets(TRUTH.sub("", words, count=1), scope)
     if ARTICLE.match(words):
         return f"this is {no}{in_brackets(words[0].lower() + words[1:], scope)}"
     return no + in_brackets(words, scope)

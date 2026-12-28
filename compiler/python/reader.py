@@ -141,11 +141,16 @@ def definitions(nodes: List[Node]) -> List[Definition]:
 
 def definition(node: Node) -> Definition:
     name = node.text[len("define"):].strip(" ")
+    check_name(name, node)
+    return Definition(name, node, entries(node))
+
+
+def check_name(name: str, node: Node) -> None:
+    """Stops at a name that the language doesn't allow, wherever a line introduces it."""
     if not re.fullmatch(rf"{LETTER}[\w -]*", name):
         raise LlmtmlError(node, f"'{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -")
     if RESERVED.match(name):
         raise LlmtmlError(node, f"'{name}' begins with a keyword of the language, so it can't be a name")
-    return Definition(name, node, entries(node))
 
 
 NOT_CONTINUED = {
@@ -198,10 +203,10 @@ def lines_of_text(found: List[Entry]) -> List[Entry]:
 
 
 def content_lines(node: Node) -> List[Entry]:
-    """The lines under a tag that holds text, such as a description or a rule."""
+    """The lines under a tag that holds text, such as a description or a rule. Each one begins with a dash."""
     found = lines_of_text(entries(node))
     for line in found:
-        if line.node.type == "tag":
+        if line.node.type != "dash":
             raise LlmtmlError(line.node, f"<{node.text}> holds text, and every line of it begins with a dash")
     return found
 
