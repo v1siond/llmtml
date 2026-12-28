@@ -25,3 +25,5 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 8. Reject and call the cook, where reject means this:
     1. Send it back to the waiter with the reason.
 9. Send it back to the waiter with the reason.
+10. Lock the door.
+11. Turn off the lights.
