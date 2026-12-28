@@ -43,9 +43,14 @@ class Translator:
         for one in source.definitions:
             scope = others.enter(one, self._names.own[source.path])
             text = markdown.steps(self._steps(one.entries, scope)) if has_statements(one) else markdown.text(
-                self._text_lines(lines_of_text(one.entries), scope, is_value(one)))
+                self._definition_lines(one, scope))
             blocks += [f"## {one.name}", text]
         return blocks
+
+    def _definition_lines(self, one: Definition, scope: Scope) -> List[Line]:
+        """A value of one line can be a command or a path, so only a name in brackets counts in it."""
+        first, *others = lines_of_text(one.entries)
+        return self._text_lines([first], scope, is_value(one) and not list_items(one)) + self._text_lines(others, scope)
 
     def _text_lines(self, lines: List[Entry], scope: Scope, value: bool = False) -> List[Line]:
         """Each line with its names replaced, followed by its notes."""
@@ -243,10 +248,12 @@ class Translator:
         found = scope.find(text)
         meaning = found if in_brackets or not scope.is_own(found) else None
         written = re.fullmatch(r"\[(.*)\]", value)
-        items = list_items(meaning) if isinstance(meaning, Definition) else []
-        items = items or ([item.strip(" ") for item in written.group(1).split(",") if item.strip(" ")] if written else [])
-        if items:
-            words = [self._wording.phrase(item, node, scope, notes) for item in items]
+        items = [item.strip(" ") for item in written.group(1).split(",") if item.strip(" ")] if written else []
+        words = [self._wording.phrase(item, node, scope, notes, ends=False) for item in items]
+        if isinstance(meaning, Definition) and list_items(meaning):
+            # A copied list is read with the names of its own file.
+            words = self._wording.value(meaning, node, scope, notes)
+        if words:
             return Step(f"make a list named {name} with: {', '.join(words)}", notes)
         if written:
             return Step(f"make an empty list named {name}")

@@ -255,10 +255,12 @@ def is_placeholder(one: Definition) -> bool:
 
 
 def list_items(one: Definition) -> List[str]:
-    """The items of a value that is a list, however the list is written."""
+    """The items of a value that is a list, however the list is written. A placeholder is never a list."""
     first = one.entries[0]
-    if not is_value(one) or first.items:
-        return first.items if is_value(one) else []
+    if not is_value(one) or is_placeholder(one):
+        return []
+    if first.items:
+        return first.items
     items = [item.strip(" ") for item in first.text.lstrip("[").rstrip("]").split(",")]
     is_list = "`" not in first.text and (len(items) > 1 or first.text.startswith("["))
     return [item for item in items if is_list and item]

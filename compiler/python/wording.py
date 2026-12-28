@@ -68,17 +68,11 @@ class Wording:
         """The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes."""
         if isinstance(meaning, Source):
             return f"the process {title(meaning)} ({output_path(meaning.path)})"
-        if scope.is_inside(meaning):
-            raise LlmtmlError(node, f"the definition of {meaning.name} uses itself")
-        if has_statements(meaning):
-            raise LlmtmlError(node, f"{meaning.name} holds statements, so it is used only in a tag that holds nothing "
-                                    "but names and a condition")
+        if is_value(meaning):
+            return ", ".join(self.value(meaning, node, scope, notes))
+        check_usable(meaning, node, scope)
         inner = scope.enter(meaning, self._own[meaning.node.path])
         first, *others = lines_of_text(meaning.entries)
-        if is_value(meaning):
-            words = self.phrase(", ".join(list_items(meaning)) or first.text, first.node, inner, notes, value=True)
-            self._note_kind(meaning.kind, words, scope, notes)
-            return words
         if ends and not others and not first.items:
             return self.phrase(first.text, first.node, inner, notes)
         sentence, rest = first_sentence(first.text)
@@ -88,6 +82,22 @@ class Wording:
         if not is_noted(notes, meaning):
             self._note_rest(meaning, [Entry(first.node, rest, first.items, []), *others], inner, notes)
         return words
+
+    def value(self, one: Definition, node: Node, scope: Scope, notes: List[Line]) -> List[str]:
+        """What a value holds: its items, or its text as the only one. Everything else written with it goes to the
+        notes."""
+        check_usable(one, node, scope)
+        inner = scope.enter(one, self._own[one.node.path])
+        first, *others = lines_of_text(one.entries)
+        items = list_items(one)
+        parts = ([self.phrase(item, first.node, inner, notes, ends=False) for item in items]
+                 or [self.phrase(first.text, first.node, inner, notes, value=True)])
+        # What the first line has besides the value: the text over a list, or the list under a placeholder.
+        over = first.text.rstrip(":") if items and first.items else ""
+        if not is_noted(notes, one):
+            self._note_rest(one, [Entry(first.node, over, [] if items else first.items, []), *others], inner, notes)
+        self._note_kind(one.kind, ", ".join(parts), scope, notes)
+        return parts
 
     def _note_rest(self, meaning: Definition, lines: List[Entry], inner: Scope, notes: List[Line]) -> None:
         for line in lines:
@@ -180,6 +190,14 @@ def apart(match, words: str) -> str:
     """Keeps a value apart from the letters it is written against, as in <attempts>-file."""
     is_joined_before = not match.groupdict().get("determiner") and re.search(r"[\w/-]$", match.string[:match.start()])
     return f"({words})" if is_joined_before or re.match(r"[\w/-]", match.string[match.end():]) else words
+
+
+def check_usable(one: Definition, node: Node, scope: Scope) -> None:
+    if scope.is_inside(one):
+        raise LlmtmlError(node, f"the definition of {one.name} uses itself")
+    if has_statements(one):
+        raise LlmtmlError(node, f"{one.name} holds statements, so it is used only in a tag that holds nothing "
+                                "but names and a condition")
 
 
 def is_noted(notes: List[Line], meaning: Definition) -> bool:
