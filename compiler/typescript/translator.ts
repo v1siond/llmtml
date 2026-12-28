@@ -6,8 +6,8 @@ import type { Names } from './names.ts'
 import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
 import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
-  assignment, checkName, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
-  title, withoutStop,
+  assignment, checkName, contentLines, contentOf, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition,
+  statements, title, withoutStop,
 } from './reader.ts'
 import { Scope } from './scope.ts'
 import { beginsWithValue, isConcept, known, Wording } from './wording.ts'
@@ -81,6 +81,9 @@ export class Translator {
     if (kind === 'process') return this.#stepsSection(nodes[0].children, scope)
     if (['rule', 'exception'].includes(kind ?? '') && isProcess(source)) {
       throw new LlmtmlError(nodes[0], `<${nodes[0].text}> belongs to a rule, and a process writes its rules under <Process Rules>`)
+    }
+    if (kind === 'exception' && !contentOf(source, 'rule').length) {
+      throw new LlmtmlError(nodes[0], `<${nodes[0].text}> belongs to a rule, and this file has no <rule>`)
     }
     if (kind) return this.#content(kind, nodes[0], scope)
     checkOutsideProcess(source, nodes)
@@ -340,13 +343,11 @@ function leadingNames(head: string, scope: Scope): Leading[] {
   return first ? [{ ...first, ending: `, where ${first.name.replaceAll('_', ' ')} means this:` }] : []
 }
 
-/** The longest name that a text begins with. A name ends where its letters end. */
+/** The longest name that a text begins with, when it is something to carry out. A name ends where its letters end. */
 function leadingName(text: string, scope: Scope): Leading | undefined {
-  for (const end of [...text.matchAll(NAME_END)].map((found) => found.index).reverse()) {
-    const name = text.slice(0, end)
-    const meaning = scope.find(name)
-    const isCarriedOut = meaning?.is === 'source' || (meaning?.is === 'definition' && !isValue(meaning))
-    if (isCarriedOut) return { meaning, name, words: text.slice(end), ending: ':' }
-  }
-  return undefined
+  const names = [...text.matchAll(NAME_END)].map((found) => text.slice(0, found.index)).reverse()
+  const name = names.find((one) => scope.find(one)) ?? ''
+  const meaning = scope.find(name)
+  const isAction = meaning?.is === 'definition' && !isValue(meaning) && !isConcept(meaning)
+  return meaning?.is === 'source' || isAction ? { meaning, name, words: text.slice(name.length), ending: ':' } : undefined
 }
