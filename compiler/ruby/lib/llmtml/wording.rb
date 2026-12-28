@@ -11,6 +11,7 @@ module Llmtml
     ).freeze
     WORD = '\p{L}\p{N}_'
     ARTICLE = /\A(?:#{Llmtml.any_case("an?|the")}) +/
+    A_THING = /\A#{Llmtml.any_case("an?")} +/
     TRUTH = /\A#{Llmtml.any_case("true (?:when|if)")} +/
     AND_OR = /(?<![#{WORD}-])(?:#{Llmtml.any_case("and|or")})(?![#{WORD}-])/
     OPERATOR = /( *, *| +(?:#{Llmtml.any_case("and|or")}) +)/
@@ -79,6 +80,18 @@ module Llmtml
       words
     end
 
+    # Says whether a definition is a concept that a value can hold: a thing, or something that is true or false.
+    def self.concept?(one)
+      text = one.lines.first.text
+      !one.statements? && (text.match?(A_THING) || text.match?(TRUTH))
+    end
+
+    # What a value holds when it is a concept.
+    def concept(one, node, scope, notes)
+      words = Markdown.first_letter(without_period(meaning(one, node, scope, notes, ends: false)), :downcase)
+      words.match?(TRUTH) ? "#{words}, and to false when it isn't" : words
+    end
+
     # What a value holds: its items, or its text as the only one. Everything else written with it goes to the notes.
     def value(one, node, scope, notes)
       check_usable(one, node, scope)
@@ -129,14 +142,15 @@ module Llmtml
       Wording.known(word, node, scope) if word && !PLAIN_CONDITIONS.include?(Llmtml.small(word))
       position = 0
       after_name = false
-      Reader.mask_quoted(text).split(OPERATOR, -1).each_with_index.map do |masked, index|
+      sides = Reader.mask_quoted(text).split(OPERATOR, -1)
+      sides.each_with_index.map do |masked, index|
         part = text[position, masked.length]
         position += masked.length
         next part if index.odd?
 
         # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
         # meaning is one that can be true.
-        stated = stated(part, after_name, node, scope, notes)
+        stated = stated(part, after_name, index < sides.size - 1, node, scope, notes)
         after_name = ends_with_name?(part, scope) if stated.nil?
         stated || phrase(part, node, scope, notes, ends: false)
       end.join
@@ -242,7 +256,7 @@ module Llmtml
       is_joined ? "(#{words})" : words
     end
 
-    def stated(part, leans, node, scope, notes)
+    def stated(part, leans, goes_on, node, scope, notes)
       truth = part.match(THIS_IS_A)
       found = truth || part.match(WHOLE_SIDE)
       meaning = found && scope.find(found[2])
@@ -251,13 +265,16 @@ module Llmtml
       return if !meaning.is_a?(Definition) || scope.own?(meaning) || meaning.value?
       return if (truth || leans) && !meaning.lines.first.text.match?(TRUTH)
 
-      statement(without_period(meaning(meaning, node, scope, notes, ends: false)), no, scope)
+      words = without_period(meaning(meaning, node, scope, notes, ends: false))
+      return statement(words, no, scope) if no == "" || !words.match?(TRUTH)
+
+      # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
+      denied = "it is not true that #{statement(words, "", scope)}"
+      goes_on ? "(#{denied})" : denied
     end
 
     def statement(words, no, scope)
-      if words.match?(TRUTH)
-        return "#{no == "" ? "" : "it is not true that "}#{in_brackets(words.sub(TRUTH, ""), scope)}"
-      end
+      return in_brackets(words.sub(TRUTH, ""), scope) if words.match?(TRUTH)
       return no + in_brackets(words, scope) unless words.match?(ARTICLE)
 
       "this is #{no}#{in_brackets(Markdown.first_letter(words, :downcase), scope)}"

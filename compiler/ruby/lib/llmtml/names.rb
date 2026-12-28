@@ -65,7 +65,9 @@ module Llmtml
 
       @loads[[node.path, node.line]] = items.to_h do |name, new_name|
         meaning = meaning(node, target, name, own)
-        key = Llmtml.key(new_name || (meaning.is_a?(Definition) ? meaning.name : name))
+        known_as = new_name || (meaning.is_a?(Definition) ? meaning.name : name)
+        Reader.check_name(known_as, node)
+        key = Llmtml.key(known_as)
         check_free(own[key], meaning, key, node)
         [key, own[key] = meaning]
       end

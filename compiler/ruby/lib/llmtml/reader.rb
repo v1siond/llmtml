@@ -201,15 +201,19 @@ module Llmtml
 
     def definition(node)
       name = Llmtml.trim(node.text.delete_prefix(node.text[0, "define".length]))
+      check_name(name, node)
+      Definition.new(name, node, entries(node))
+    end
+
+    # Stops at a name that the language doesn't allow, wherever a line introduces it.
+    def check_name(name, node)
       unless name.match?(/\A\p{L}[\p{L}\p{N}_ -]*\z/)
         raise Error.new(node, "'#{name}' can't be a name, a name begins with a letter and holds letters, digits, " \
                               "_ and -")
       end
-      if name.match?(RESERVED)
-        raise Error.new(node, "'#{name}' begins with a keyword of the language, so it can't be a name")
-      end
+      return unless name.match?(RESERVED)
 
-      Definition.new(name, node, entries(node))
+      raise Error.new(node, "'#{name}' begins with a keyword of the language, so it can't be a name")
     end
 
     # The lines written under a tag. A line with no dash continues the line above it, and [ ] holds a list.
@@ -251,11 +255,11 @@ module Llmtml
       end
     end
 
-    # The lines under a tag that holds text, such as a description or a rule.
+    # The lines under a tag that holds text, such as a description or a rule. Each one begins with a dash.
     def content_lines(node)
       found = lines_of_text(entries(node))
-      tag = found.find { |line| line.node.tag? }
-      raise Error.new(tag.node, "<#{node.text}> holds text, and every line of it begins with a dash") if tag
+      other = found.find { |line| line.node.type != :dash }
+      raise Error.new(other.node, "<#{node.text}> holds text, and every line of it begins with a dash") if other
 
       found
     end

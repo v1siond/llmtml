@@ -10,6 +10,7 @@ module Llmtml
     PROPOSED = /\A(?:#{Llmtml.any_case("for each|repeat|return|takes")})(?![\p{L}\p{N}_-])/
     ELSE = /\A#{Llmtml.any_case("else")}(?![\p{L}\p{N}_-]) *(.*)\z/
     ADD_TO = /\A#{Llmtml.any_case("add to")} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)\z/
+    NAME_END = %r{(?<=[\p{L}\p{N}_-])(?![\p{L}\p{N}_/-]|\.[\p{L}\p{N}_])}
     AND = / *, *(?:#{Llmtml.any_case("and")} +)?| +#{Llmtml.any_case("and")} +/
 
     def initialize(names)
@@ -173,7 +174,7 @@ module Llmtml
       end
 
       check_names(head, parts, node, scope) if node.tag?
-      leading = node.tag? ? leading_names(parts, head, scope) : []
+      leading = node.tag? ? leading_names(head, scope) : []
       return leading.flat_map { |one| with_words(*one, node, scope) } if leading.any?
 
       [in_words(head, line, scope)]
@@ -187,37 +188,38 @@ module Llmtml
       raise Error.new(node, "#{head} holds a variable, and a variable can't be carried out")
     end
 
+    # The names a line begins with, each with its meaning, the words after it and what ends the step.
+    #
     # `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the whole
-    # line begins with one.
-    def leading_names(parts, head, scope)
-      each = parts.map { |part| leading_name(part, scope) }
-      each.all? ? each : [leading_name(head, scope)].compact
+    # line begins with one, so the step says which of its words the steps under it explain.
+    def leading_names(head, scope)
+      each = head.split(AND, -1).map { |part| leading_name(part, scope) }
+      return each.map { |one| [*one, ":"] } if each.all?
+
+      first = leading_name(head, scope)
+      first ? [[*first, ", where #{first[1].tr("_", " ")} means this:"]] : []
     end
 
-    # The meaning of the name that a text begins with, the name and the words after it.
+    # The longest name that a text begins with, its meaning and the rest. A name ends where its letters end.
     def leading_name(text, scope)
-      words = text.split(/ /, -1)
-      count = words.size.downto(1).find { |size| carried_out?(scope.find(words.first(size).join(" "))) }
-      return unless count
-
-      name = words.first(count).join(" ")
-      [scope.find(name), name, words.drop(count).join(" ")]
+      ends = text.enum_for(:scan, NAME_END).map { Regexp.last_match.begin(0) }
+      size = ends.reverse.find { |count| carried_out?(scope.find(text[0, count])) }
+      size && [scope.find(text[0, size]), text[0, size], text[size..]]
     end
 
     def carried_out?(meaning) = meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
 
     # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
-    def with_words(meaning, name, words, node, scope)
-      return carry_out(meaning, node, scope) if words == ""
-
+    def with_words(meaning, name, words, ending, node, scope)
       notes = []
       text = @wording.phrase(words, node, scope, notes)
       steps = carry_out(meaning, node, scope)
-      return [Step.new("#{name.tr("_", " ")} #{text}:", notes, steps)] unless meaning.is_a?(Source)
+      return steps if words.match?(/\A[ .,:;!?]*\z/)
+      return [Step.new(name.tr("_", " ") + text + ending, notes, steps)] unless meaning.is_a?(Source)
 
       step = steps.first
       opening = "carry out #{meaning.title}"
-      [Step.new("#{opening} #{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
+      [Step.new("#{opening}#{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
     end
 
     def in_words(head, line, scope)
@@ -261,7 +263,7 @@ module Llmtml
       first = steps.first
       return unless first
 
-      is_sentence = steps.size == 1 && first.steps.empty? && !first.text.include?(". ")
+      is_sentence = steps.size == 1 && first.steps.empty? && !first.text.match?(/\. |:\z/)
       words = is_sentence ? first.text.sub(/\.+\z/, "") : action.name.tr("_", " ")
       @wording.note_kind(action, words, scope, first.notes)
     end
@@ -311,6 +313,7 @@ module Llmtml
         raise Error.new(node, "an instruction written out as text begins with a dash, and a line that continues it " \
                               "goes further in")
       end
+      Reader.check_name(name, node) unless value == ""
       raise Error.new(node, "a map is only proposed in the language, so it has no translation yet") if value == ""
       if node.children.any?
         raise Error.new(node.children.first, "nothing can be written under a line that sets a value")
@@ -330,8 +333,18 @@ module Llmtml
       items = value_items(meaning, value, node, scope, notes)
       return list_step(name, items, notes) if items
 
+      if meaning.is_a?(Definition) && !meaning.value? && Wording.concept?(meaning)
+        return Step.new("set #{name} to #{@wording.concept(meaning, node, scope, notes)}", notes, [])
+      end
       if meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
         return Step.new("do this and keep the result as #{name}:", [], carry_out(meaning, node, scope))
+      end
+
+      # An instruction that begins with a name carries it out, the same as a tag does.
+      leading = in_brackets && !meaning ? leading_names(text, scope) : []
+      if leading.any?
+        steps = leading.flat_map { |one| with_words(*one, node, scope) }
+        return Step.new("do this and keep the result as #{name}:", [], steps)
       end
 
       opening = in_brackets && !meaning ? "set #{name} to the result of this: " : "set #{name} to "
