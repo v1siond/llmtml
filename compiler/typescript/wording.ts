@@ -138,7 +138,7 @@ export class Wording {
     const meaning = found ? scope.find(found[2]) : undefined
     const no = found?.[1] ? 'not ' : ''
     if (meaning?.is === 'variable' && !truth) return `${meaning.name} is ${no}true`
-    if (meaning?.is !== 'definition' || isValue(meaning)) return undefined
+    if (meaning?.is !== 'definition' || scope.isOwn(meaning) || isValue(meaning)) return undefined
     if (truth && !TRUTH.test(meaning.entries[0].text)) return undefined
     return statement(withoutPeriod(this.meaning(meaning, node, scope, notes, false)), no)
   }
@@ -173,9 +173,7 @@ export function known(name: string, node: Node, scope: Scope): Meaning {
  * may use its own name as an ordinary word. */
 function isPlainWord(meaning: Meaning, written: string, scope: Scope): boolean {
   if (meaning.is === 'variable') return true
-  const [closest] = scope.inside
-  const isOwn = closest !== undefined && isSame(closest, meaning)
-  return isOwn || (meaning.is === 'definition' && isPlaceholder(meaning) && !written.includes('_'))
+  return scope.isOwn(meaning) || (meaning.is === 'definition' && isPlaceholder(meaning) && !written.includes('_'))
 }
 
 /** A word of a path is left alone. `accept/reject` is no path, because each side is a name. */

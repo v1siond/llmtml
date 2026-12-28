@@ -121,12 +121,15 @@ export class Names {
     }
     const others = [...reached].filter((path) => path !== process.path && path !== program.path).sort(byBytes)
     const sources = [...others.map((path) => this.folder.source(path)), program]
-    return new Map(sources.flatMap((source) => [...assigned(source.nodes)]))
+    return assignedIn(sources)
   }
 
-  /** Every definition of the files that only define names, for a text that names what its program loads. */
-  allDefinitions(): NameTable {
-    return this.folder.sources.filter(onlyDefines).reduce((names: NameTable, source) => merge(names, defined(source)), new Map())
+  /** Every value of the folder and every definition of the files that only define names, for a text that names what its
+   * program loads or sets. */
+  all(): NameTable {
+    const defines = this.folder.sources.filter(onlyDefines)
+    const definitions = defines.reduce((names: NameTable, source) => merge(names, defined(source)), new Map())
+    return new Map([...assignedIn(this.folder.sources), ...definitions])
   }
 }
 
@@ -137,6 +140,8 @@ function writtenIn(meaning: Meaning): string[] {
   if (meaning.is === 'source') return [meaning.path]
   return meaning.is === 'definition' ? [meaning.node.path] : []
 }
+
+const assignedIn = (sources: Source[]): NameTable => new Map(sources.flatMap((source) => [...assigned(source.nodes)]))
 
 function assigned(nodes: Node[]): NameTable {
   const names = nodes.flatMap(carriedOut).flatMap((line) => assignment(line)?.[0] ?? [])

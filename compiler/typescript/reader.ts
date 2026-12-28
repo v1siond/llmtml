@@ -145,6 +145,11 @@ function definition(node: Node): Definition {
   return { is: 'definition', name, node, entries: entries(node) }
 }
 
+const NOT_CONTINUED: Record<string, string> = {
+  set: 'nothing can be written under a line that sets a value',
+  tag: 'an instruction written out as text begins with a dash, and a line that continues it goes further in',
+}
+
 /** The lines written under a tag. A line with no dash continues the line above it, and [ ] holds a list. */
 export function entries(node: Node): Entry[] {
   const found: Entry[] = []
@@ -154,6 +159,8 @@ export function entries(node: Node): Entry[] {
       found.push(entry(child))
       continue
     }
+    const reason = NOT_CONTINUED[found.at(-1)?.node.type ?? '']
+    if (reason) throw new LlmtmlError(child, reason)
     const block = child.children.find((one) => !isPlain(one))
     if (block && (found.length || child.text === '[')) {
       throw new LlmtmlError(block, 'only plain lines can be written in a list or under a line that continues another one')
@@ -247,10 +254,14 @@ export function listItems(one: Definition): string[] {
   return items.filter((item) => isList && item)
 }
 
-/** Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit inside
- * a sentence, so such a definition is only carried out. */
-export const hasStatements = (one: Definition): boolean =>
-  one.entries.some((line) => ['tag', 'set'].includes(line.node.type) || (line.children.length > 0 && splitCondition(line.text)[1] !== ''))
+/** Says whether it holds statements of its own: a tag, a value, or a condition with a block under it, also when they are
+ * under one of its lines. They don't fit inside a sentence, so such a definition is only carried out. */
+export const hasStatements = (one: Definition): boolean => one.entries.some(isStatement)
+
+function isStatement(line: Entry): boolean {
+  if (['tag', 'set'].includes(line.node.type)) return true
+  return line.children.length > 0 && (splitCondition(line.text)[1] !== '' || statements(line.children).some(isStatement))
+}
 
 // files
 

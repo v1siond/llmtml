@@ -24,14 +24,17 @@ export class Scope {
     return new Scope(new Map(names), this, [meaning, ...this.inside])
   }
 
-  /** Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
-   * that the file has itself keeps its meaning. */
+  /** Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. */
   leave(inner: Scope): void {
-    for (const [name, one] of inner.variables) if (!this.names.has(name)) this.variables.set(name, one)
+    inner.variables.forEach((one, name) => this.variables.set(name, one))
   }
 
+  /** The names of a load statement hold from its line on, also when the name had a value before. */
   load(names: NameTable, brought: NameTable): void {
-    names.forEach((meaning, name) => this.names.set(name, meaning))
+    for (const [name, meaning] of names) {
+      this.variables.delete(name)
+      this.names.set(name, meaning)
+    }
     merge(this.brought, brought).forEach((meaning, name) => this.brought.set(name, meaning))
   }
 
@@ -52,6 +55,11 @@ export class Scope {
   #allNames(): string[] {
     if (this.onlyAsWritten) return []
     return [...this.names.keys(), ...this.brought.keys(), ...this.variables.keys(), ...(this.outer ? this.outer.#allNames() : [])]
+  }
+
+  /** Says whether a text uses the name it is the meaning of, which is then an ordinary word. */
+  isOwn(meaning: Meaning | undefined): boolean {
+    return meaning !== undefined && this.inside.slice(0, 1).some((one) => isSame(one, meaning))
   }
 
   isInside(meaning: Meaning): boolean {

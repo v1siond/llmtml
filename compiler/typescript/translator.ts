@@ -39,7 +39,7 @@ export class Translator {
 
   /** The text of a definition may name what its program loads, so a name the file lacks is looked up in the others. */
   #definitions(source: Source): string[] {
-    const others = new Scope(this.#names.allDefinitions())
+    const others = new Scope(this.#names.all())
     others.onlyAsWritten = true
     return source.definitions.flatMap((one) => {
       const scope = others.enter(one, this.#names.ownOf(source.path))
@@ -128,6 +128,7 @@ export class Translator {
     if (['plain', 'set'].includes(node.type)) return [this.#assignment(node, scope)]
     checkStatement(node)
     const [head, condition] = splitCondition(otherwise ?? line.text)
+    if (!head) checkNoList(line)
     const notes: Line[] = []
     const words = condition ? [`if ${this.#wording.condition(condition, node, scope, notes)}`] : []
     const opening = [...(otherwise === undefined ? [] : ['otherwise']), ...words].join(', ')
@@ -149,7 +150,8 @@ export class Translator {
     if (add) return [this.#addTo(add[1], add[2], node, scope)]
     const parts = head.split(AND)
     const meanings = parts.map((part) => scope.find(part))
-    if (meanings.every((meaning) => meaning && meaning.is !== 'variable')) {
+    if (meanings.every((meaning) => meaning && meaning.is !== 'variable' && (isTag || !scope.isOwn(meaning)))) {
+      checkNoList(line)
       return parts.map((part) => known(part, node, scope)).flatMap((meaning) => this.#carryOut(meaning, node, scope))
     }
     if (isTag && parts.every((part) => /^[\p{L}\p{N}_\-]+$/u.test(part))) {
@@ -242,7 +244,8 @@ export class Translator {
     const notes: Line[] = []
     const inBrackets = /^<(.*)>$/s.exec(value)
     const text = trim(inBrackets?.[1] ?? value)
-    const meaning = scope.find(text)
+    const found = scope.find(text)
+    const meaning = inBrackets || !scope.isOwn(found) ? found : undefined
     const written = /^\[(.*)\]$/s.exec(value)?.[1].split(',').map(trim).filter(Boolean)
     const copied = meaning?.is === 'definition' ? listItems(meaning) : []
     const items = copied.length ? copied : written
@@ -276,6 +279,11 @@ function sections(nodes: Node[]): Node[][] {
 function checkOutsideProcess(source: Source, nodes: Node[]): void {
   const outside = nodes.find((node) => isProcess(source) && !['define', 'load'].includes(keyword(node) ?? ''))
   if (outside) throw new LlmtmlError(outside, 'in a process file every statement is written under <process>')
+}
+
+/** Names that are carried out and a condition have no place for a list, so it would be lost. */
+function checkNoList(line: Entry): void {
+  if (line.items.length) throw new LlmtmlError(line.node, 'a list goes with an instruction in words, and this line has none')
 }
 
 function checkStatement(node: Node): void {
