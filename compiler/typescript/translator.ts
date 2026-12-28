@@ -6,12 +6,13 @@ import type { Names } from './names.ts'
 import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
 import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
-  assignment, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
+  assignment, checkName, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
   title,
 } from './reader.ts'
 import { Scope } from './scope.ts'
-import { beginsWithValue, known, Wording } from './wording.ts'
+import { beginsWithValue, isConcept, known, Wording } from './wording.ts'
 
+const NAME_END = /(?<=[\p{L}\p{N}_\-])(?![\p{L}\p{N}_\/\-]|\.[\p{L}\p{N}_])/gu
 const STEPS_OPENING = 'Carry out these steps in order. Read the condition of a step first: when it is false, skip the ' +
   "step and everything under it. When you can't carry out a step, stop there and report the step and the reason to " +
   'whoever gave you these instructions.'
@@ -169,7 +170,7 @@ export class Translator {
       parts.forEach((part) => known(part, node, scope))
       throw new LlmtmlError(node, `${head} holds a variable, and a variable can't be carried out`)
     }
-    const leading = isTag ? leadingNames(parts, head, scope) : []
+    const leading = isTag ? leadingNames(head, scope) : []
     if (leading.length) return leading.flatMap((one) => this.#withWords(one, node, scope))
     const notes: Line[] = []
     const text = this.#wording.phrase(head, node, scope, notes)
@@ -178,15 +179,15 @@ export class Translator {
   }
 
   /** `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it. */
-  #withWords({ meaning, name, words }: Leading, node: Node, scope: Scope): Step[] {
-    if (!words) return this.#carryOut(meaning, node, scope)
+  #withWords({ meaning, name, words, ending }: Leading, node: Node, scope: Scope): Step[] {
     const notes: Line[] = []
     const text = this.#wording.phrase(words, node, scope, notes)
     const steps = this.#carryOut(meaning, node, scope)
-    if (meaning.is !== 'source') return [{ text: `${name.replaceAll('_', ' ')} ${text}:`, notes, steps }]
+    if (/^[ .,:;!?]*$/.test(words)) return steps
+    if (meaning.is !== 'source') return [{ text: name.replaceAll('_', ' ') + text + ending, notes, steps }]
     const [step] = steps
     const opening = `carry out ${title(meaning)}`
-    return [{ ...step, text: `${opening} ${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }]
+    return [{ ...step, text: `${opening}${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }]
   }
 
   #addTo(name: string, item: string, node: Node, scope: Scope): Step {
@@ -219,7 +220,7 @@ export class Translator {
   #noteKind(action: Definition, steps: Step[], scope: Scope): void {
     if (!steps.length) return
     const [first] = steps
-    const isSentence = steps.length === 1 && !first.steps.length && !first.text.includes('. ')
+    const isSentence = steps.length === 1 && !first.steps.length && !/\. |:$/.test(first.text)
     const words = isSentence ? first.text.replace(/\.+$/, '') : action.name.replaceAll('_', ' ')
     this.#wording.noteKind(action, words, scope, first.notes)
   }
@@ -255,6 +256,7 @@ export class Translator {
   #assignment(node: Node, scope: Scope): Step {
     const [name, value] = assignment(node) ?? ['', '']
     if (!name) throw new LlmtmlError(node, 'an instruction written out as text begins with a dash, and a line that continues it goes further in')
+    if (value) checkName(name, node)
     if (!value) throw new LlmtmlError(node, 'a map is only proposed in the language, so it has no translation yet')
     if (node.children.length) {
       throw new LlmtmlError(node.children[0], 'nothing can be written under a line that sets a value')
@@ -277,8 +279,17 @@ export class Translator {
       : written?.map((item) => this.#wording.phrase(item, node, scope, notes, { ends: false }))
     if (items?.length) return { text: `make a list named ${name} with: ${items.join(', ')}`, notes, steps: [] }
     if (items) return { text: `make an empty list named ${name}`, notes, steps: [] }
+    if (meaning?.is === 'definition' && !isValue(meaning) && isConcept(meaning)) {
+      return { text: `set ${name} to ${this.#wording.concept(meaning, node, scope, notes)}`, notes, steps: [] }
+    }
     if (meaning?.is === 'source' || (meaning?.is === 'definition' && !isValue(meaning))) {
       return { text: `do this and keep the result as ${name}:`, notes, steps: this.#carryOut(meaning, node, scope) }
+    }
+    // An instruction that begins with a name carries it out, the same as a tag does.
+    const leading = inBrackets && !meaning ? leadingNames(text, scope) : []
+    if (leading.length) {
+      const steps = leading.flatMap((one) => this.#withWords(one, node, scope))
+      return { text: `do this and keep the result as ${name}:`, notes, steps }
     }
     const opening = inBrackets && !meaning ? `set ${name} to the result of this: ` : `set ${name} to `
     const words = this.#wording.phrase(inBrackets && meaning ? `<${text}>` : text, node, scope, notes)
@@ -316,23 +327,26 @@ function checkStatement(node: Node): void {
   throw new LlmtmlError(node, `'${proposed[0]}' is only proposed in the language, so it has no translation yet`)
 }
 
-/** The meaning of the name that a text begins with, the name and the words after it. */
-type Leading = { meaning: Source | Definition; name: string; words: string }
+/** The name that a text begins with, its meaning, the words after it and what ends the step. */
+type Leading = { meaning: Source | Definition; name: string; words: string; ending: string }
 
 /** `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the whole
- * line begins with one. */
-function leadingNames(parts: string[], head: string, scope: Scope): Leading[] {
-  const each = parts.map((part) => leadingName(part, scope))
-  return (each.every(Boolean) ? each : [leadingName(head, scope)]).filter((one) => one !== undefined)
+ * line begins with one, so the step says which of its words the steps under it explain. */
+function leadingNames(head: string, scope: Scope): Leading[] {
+  const parts = head.split(AND)
+  const each = parts.map((part) => leadingName(part, scope)).filter((one) => one !== undefined)
+  if (each.length === parts.length) return each
+  const first = leadingName(head, scope)
+  return first ? [{ ...first, ending: `, where ${first.name.replaceAll('_', ' ')} means this:` }] : []
 }
 
+/** The longest name that a text begins with. A name ends where its letters end. */
 function leadingName(text: string, scope: Scope): Leading | undefined {
-  const words = text.split(' ')
-  for (let count = words.length; count > 0; count--) {
-    const name = words.slice(0, count).join(' ')
+  for (const end of [...text.matchAll(NAME_END)].map((found) => found.index).reverse()) {
+    const name = text.slice(0, end)
     const meaning = scope.find(name)
     const isCarriedOut = meaning?.is === 'source' || (meaning?.is === 'definition' && !isValue(meaning))
-    if (isCarriedOut) return { meaning, name, words: words.slice(count).join(' ') }
+    if (isCarriedOut) return { meaning, name, words: text.slice(end), ending: ':' }
   }
   return undefined
 }

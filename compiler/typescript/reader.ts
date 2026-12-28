@@ -135,6 +135,12 @@ function definitions(nodes: Node[]): Definition[] {
 
 function definition(node: Node): Definition {
   const name = trim(node.text.slice('define'.length))
+  checkName(name, node)
+  return { is: 'definition', name, node, entries: entries(node) }
+}
+
+/** Stops at a name that the language doesn't allow, wherever a line introduces it. */
+export function checkName(name: string, node: Node): void {
   if (!/^\p{L}[\p{L}\p{N}_ \-]*$/u.test(name)) {
     throw new LlmtmlError(
       node, `'${name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -`)
@@ -142,7 +148,6 @@ function definition(node: Node): Definition {
   if (RESERVED.test(name)) {
     throw new LlmtmlError(node, `'${name}' begins with a keyword of the language, so it can't be a name`)
   }
-  return { is: 'definition', name, node, entries: entries(node) }
 }
 
 const NOT_CONTINUED: Record<string, string> = {
@@ -196,11 +201,11 @@ const entry = (node: Node): Entry => ({
 export const linesOfText = (found: Entry[]): Entry[] =>
   found.flatMap((one) => [{ ...one, children: [] }, ...linesOfText(statements(one.children))])
 
-/** The lines under a tag that holds text, such as a description or a rule. */
+/** The lines under a tag that holds text, such as a description or a rule. Each one begins with a dash. */
 export function contentLines(node: Node): Entry[] {
   const found = linesOfText(entries(node))
-  const tag = found.find((line) => line.node.type === 'tag')
-  if (tag) throw new LlmtmlError(tag.node, `<${node.text}> holds text, and every line of it begins with a dash`)
+  const other = found.find((line) => line.node.type !== 'dash')
+  if (other) throw new LlmtmlError(other.node, `<${node.text}> holds text, and every line of it begins with a dash`)
   return found
 }
 

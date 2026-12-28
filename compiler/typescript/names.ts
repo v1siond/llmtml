@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import type { Folder } from './folder.ts'
 import { byBytes, content, key, keyword, LlmtmlError, walk } from './nodes.ts'
 import type { Meaning, NameTable, Node, Source } from './nodes.ts'
-import { assignment, fileName, isProcess, loadParts, onlyDefines, title } from './reader.ts'
+import { assignment, checkName, fileName, isProcess, loadParts, onlyDefines, title } from './reader.ts'
 import { isSame, merge, place } from './scope.ts'
 
 /** `own` holds every name a file defines or loads, by file. */
@@ -39,7 +39,9 @@ export class Names {
     const loaded: NameTable = new Map()
     for (const [name, newName] of parts.items) {
       const meaning = this.#meaning(node, target, name, own)
-      const newKey = key(newName ?? (meaning.is === 'definition' ? meaning.name : name))
+      const knownAs = newName ?? (meaning.is === 'definition' ? meaning.name : name)
+      checkName(knownAs, node)
+      const newKey = key(knownAs)
       const known = own.get(newKey)
       if (known && !isSame(known, meaning)) {
         throw new LlmtmlError(node, `${newKey} already has a meaning in this file, from ${place(known)}`)

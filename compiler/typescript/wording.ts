@@ -14,6 +14,7 @@ const DETERMINERS = anyCase(
   'a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their')
 const WORD = '\\p{L}\\p{N}_'
 const ARTICLE = new RegExp(`^(?:${anyCase('an?|the')}) +`)
+const A_THING = new RegExp(`^${anyCase('an?')} +`)
 const TRUTH = new RegExp(`^${anyCase('true (?:when|if)')} +`)
 const AND_OR = new RegExp(`(?<![${WORD}\\-])(?:${anyCase('and|or')})(?![${WORD}\\-])`, 'u')
 const OPERATOR = new RegExp(`( *, *| +(?:${anyCase('and|or')}) +)`)
@@ -91,6 +92,12 @@ export class Wording {
     return words
   }
 
+  /** What a value holds when it is a concept. */
+  concept(one: Definition, node: Node, scope: Scope, notes: Line[]): string {
+    const words = firstLetter(withoutPeriod(this.meaning(one, node, scope, notes, false)), lower)
+    return TRUTH.test(words) ? `${words}, and to false when it isn't` : words
+  }
+
   /** What a value holds: its items, or its text as the only one. Everything else written with it goes to the notes. */
   value(one: Definition, node: Node, scope: Scope, notes: Line[]): string[] {
     checkUsable(one, node, scope)
@@ -143,19 +150,21 @@ export class Wording {
     if (word && !PLAIN_CONDITIONS.includes(small(word))) known(word, node, scope)
     let position = 0
     let afterName = false
-    return maskQuoted(text).split(OPERATOR).map((masked, index) => {
+    return maskQuoted(text).split(OPERATOR).map((masked, index, sides) => {
       const part = text.slice(position, position + masked.length)
       position += masked.length
       if (index % 2) return part
       // "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
       // meaning is one that can be true.
-      const stated = this.#stated(part, afterName, node, scope, notes)
+      const stated = this.#stated(part, afterName, index < sides.length - 1, node, scope, notes)
       afterName = stated === undefined ? endsWithName(part, scope) : afterName
       return stated ?? this.phrase(part, node, scope, notes, { ends: false })
     }).join('')
   }
 
-  #stated(part: string, leans: boolean, node: Node, scope: Scope, notes: Line[]): string | undefined {
+  #stated(
+    part: string, leans: boolean, goesOn: boolean, node: Node, scope: Scope, notes: Line[],
+  ): string | undefined {
     const truth = THIS_IS_A.exec(part)
     const found = truth ?? WHOLE_SIDE.exec(part)
     const meaning = found ? scope.find(found[2]) : undefined
@@ -163,8 +172,18 @@ export class Wording {
     if (meaning?.is === 'variable' && !truth && !leans) return `${meaning.name} is ${no}true`
     if (meaning?.is !== 'definition' || scope.isOwn(meaning) || isValue(meaning)) return undefined
     if ((truth || leans) && !TRUTH.test(meaning.entries[0].text)) return undefined
-    return statement(withoutPeriod(this.meaning(meaning, node, scope, notes, false)), no, scope)
+    const words = withoutPeriod(this.meaning(meaning, node, scope, notes, false))
+    if (!no || !TRUTH.test(words)) return statement(words, no, scope)
+    // What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
+    const denied = `it is not true that ${statement(words, '', scope)}`
+    return goesOn ? `(${denied})` : denied
   }
+}
+
+/** Says whether a definition is a concept that a value can hold: a thing, or something that is true or false. */
+export function isConcept(one: Definition): boolean {
+  const { text } = one.entries[0]
+  return !hasStatements(one) && (A_THING.test(text) || TRUTH.test(text))
 }
 
 function namePattern(scope: Scope): RegExp {
@@ -250,7 +269,7 @@ const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((not
 const withoutPeriod = (words: string): string => words.replace(/\.+$/, '')
 
 function statement(words: string, no: string, scope: Scope): string {
-  if (TRUTH.test(words)) return (no ? 'it is not true that ' : '') + inBrackets(words.replace(TRUTH, ''), scope)
+  if (TRUTH.test(words)) return inBrackets(words.replace(TRUTH, ''), scope)
   return ARTICLE.test(words) ? `this is ${no}${inBrackets(firstLetter(words, lower), scope)}` : no + inBrackets(words, scope)
 }
 
