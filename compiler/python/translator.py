@@ -9,7 +9,7 @@ import markdown
 from markdown import Line, Step, ended
 from names import Names, defined
 from nodes import (LETTER, SENTENCE_END, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content,
-                   keyword, without_full_stop)
+                   has_path_at_end, keyword, without_full_stop)
 from reader import (assignment, check_name, content_lines, content_of, has_statements, is_process, is_value, lines_of_text,
                     list_items, only_defines, split_condition, statements, title, without_stop)
 from scope import Scope
@@ -344,9 +344,9 @@ def check_statement(node: Node) -> None:
 
 def with_words(step: Step, opening: str, words: str, notes: List[Line]) -> Step:
     """The step of a process with the words of its tag after its name, and its description after that. After a path that
-    ends in dots the description is a note, because one more dot would make another path."""
+    ends in dots or a slash the description is a note, because one more dot would make another path."""
     description = step.text[len(opening):]
-    if description and words.endswith("."):
+    if description and has_path_at_end(words):
         return Step(opening + words, [*notes, Line(f"Note: {description[2:]}"), *step.notes], step.steps)
     return Step(opening + words + description, notes + step.notes, step.steps)
 

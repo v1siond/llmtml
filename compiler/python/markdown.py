@@ -49,8 +49,8 @@ def steps(found: List[Step]) -> str:
 
 
 def ended(words: str) -> str:
-    """The text with a period, unless it already ends."""
-    return words if re.search(r"[.!?:]$", words) else f"{words}."
+    """The text with a period, unless it already ends or ends in a slash, which belongs to a path."""
+    return words if re.search(r"[.!?:/\\]$", words) else f"{words}."
 
 
 def bullets(lines: List[Line], indent: str) -> List[str]:

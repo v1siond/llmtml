@@ -108,6 +108,12 @@ def without_full_stop(words: str) -> str:
     return re.sub(rf"{FULL_STOP}$", "", words)
 
 
+def has_path_at_end(words: str) -> bool:
+    """True when the text ends in a path that ends in a slash or in dots. A full stop after it would make another
+    path."""
+    return words.endswith((".", "/", "\\"))
+
+
 def any_case(words: str) -> str:
     """A pattern that finds the words in small letters and in capitals."""
     return "".join(map(both_cases, words))

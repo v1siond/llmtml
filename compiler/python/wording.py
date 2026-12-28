@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple
 
 from markdown import Line
 from nodes import (LETTER, SENTENCE_END, Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case,
-                   output_path, small, without_full_stop)
+                   has_path_at_end, output_path, small, without_full_stop)
 from reader import has_statements, is_placeholder, is_value, lines_of_text, list_items, mask_quoted, title
 from scope import Scope, is_same, place
 
@@ -282,8 +282,8 @@ def ends_with_name(part: str, scope: Scope) -> bool:
 
 
 def extra_stop(words: str, rest: str) -> int:
-    """A path that ends in dots needs no full stop after it, because one more dot would make another path."""
-    return int(words.endswith(".") and bool(re.match(r"\.(?![\w.])", rest)))
+    """A path that ends in dots or a slash needs no full stop after it, because one more dot would make another path."""
+    return int(has_path_at_end(words) and bool(re.match(r"\.(?![\w.])", rest)))
 
 
 def after_determiner(determiner: Optional[str], words: str, value: bool) -> str:
