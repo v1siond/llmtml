@@ -218,8 +218,14 @@ export const statements = (nodes: Node[]): Entry[] =>
 export function splitCondition(text: string): [string, string] {
   const found = IF.exec(maskQuoted(text))
   if (!found) return [trim(text), '']
-  return [trim(text.slice(0, found.index)), trim(text.slice(found.index + 2)).replace(/[ ?:]+$/, '')]
+  return [
+    trim(text.slice(0, found.index)).replace(/[ ,]+$/, ''),
+    withoutStop(trim(text.slice(found.index + 2)).replace(/[ ?:]+$/, '')),
+  ]
 }
+
+/** The text without the mark that ends a sentence. The dots of a path stay. */
+export const withoutStop = (text: string): string => text.replace(/(?<=[\p{L}\p{N}_)"'`>])[.!]+$/u, '')
 
 /** The text with everything in quotes or backticks covered, at the same positions. */
 export const maskQuoted = (text: string): string =>

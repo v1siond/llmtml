@@ -7,7 +7,7 @@ import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
 import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
   assignment, checkName, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
-  title,
+  title, withoutStop,
 } from './reader.ts'
 import { Scope } from './scope.ts'
 import { beginsWithValue, isConcept, known, Wording } from './wording.ts'
@@ -160,7 +160,7 @@ export class Translator {
     const isTag = node.type === 'tag'
     const add = isTag ? ADD_TO.exec(head) : null
     if (add) return [this.#addTo(add[1], add[2], node, scope)]
-    const parts = head.split(AND)
+    const parts = withoutStop(head).split(AND)
     const meanings = parts.map((part) => scope.find(part))
     if (meanings.every((meaning) => meaning && meaning.is !== 'variable' && (isTag || !scope.isOwn(meaning)))) {
       checkNoList(line)
