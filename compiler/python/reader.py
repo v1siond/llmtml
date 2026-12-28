@@ -9,7 +9,7 @@ from itertools import accumulate
 from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Tuple
 
-from nodes import LETTER, Definition, Entry, LlmtmlError, Node, Source, any_case, content, key, keyword, walk
+from nodes import FULL_STOP, LETTER, Definition, Entry, LlmtmlError, Node, Source, any_case, content, key, keyword, walk
 
 RESERVED = re.compile(rf"(?:{any_case('add to|define|else|if|load|start|for each|repeat|return|takes')})(?![\w-])")
 OPENING = re.compile(rf"<(?:{any_case('define|load')}) [^<>]+>")
@@ -227,7 +227,7 @@ def split_condition(text: str) -> Tuple[str, str]:
 
 def without_stop(text: str) -> str:
     """The text without the mark that ends a sentence. The dots of a path stay."""
-    return re.sub(r"""(?<=[\w)"'`>])[.!]+$""", "", text)
+    return re.sub(rf"(?:{FULL_STOP}|!)+$", "", text)
 
 
 def mask_quoted(text: str) -> str:

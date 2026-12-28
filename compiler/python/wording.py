@@ -9,7 +9,8 @@ from dataclasses import replace
 from typing import Dict, List, Optional, Tuple
 
 from markdown import Line
-from nodes import LETTER, Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, output_path, small
+from nodes import (LETTER, SENTENCE_END, Conflict, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case,
+                   output_path, small, without_full_stop)
 from reader import has_statements, is_placeholder, is_value, lines_of_text, list_items, mask_quoted, title
 from scope import Scope, is_same, place
 
@@ -64,7 +65,7 @@ class Wording:
         ends = ends and bool(re.fullmatch(r"[ .!?]*", after))
         words = self.meaning(meaning, node, scope, notes, ends)
         is_a_value = isinstance(meaning, Definition) and is_value(meaning)
-        words = words.rstrip(".") if not is_a_value and (after or not ends) else words
+        words = without_full_stop(words) if not is_a_value and (after or not ends) else words
         return after_determiner(found.get("determiner"), words, is_a_value)
 
     def meaning(self, meaning: Meaning, node: Node, scope: Scope, notes: List[Line], ends: bool) -> str:
@@ -78,7 +79,7 @@ class Wording:
         first, *others = lines_of_text(meaning.entries)
         if ends and not others and not first.items:
             words = self.phrase(first.text, first.node, inner, notes)
-            self.note_kind(meaning, words.rstrip("."), scope, notes)
+            self.note_kind(meaning, without_full_stop(words), scope, notes)
             return words
         sentence, rest = first_sentence(first.text)
         # The list goes to a note, so the colon that opened it goes too.
@@ -86,12 +87,12 @@ class Wording:
         words = self.phrase(sentence, first.node, inner, notes, ends=False)
         if not is_noted(notes, meaning):
             self._note_rest(meaning, [Entry(first.node, rest, first.items, []), *others], inner, notes)
-        self.note_kind(meaning, words.rstrip("."), scope, notes)
+        self.note_kind(meaning, without_full_stop(words), scope, notes)
         return words
 
     def concept(self, one: Definition, node: Node, scope: Scope, notes: List[Line]) -> str:
         """What a value holds when it is a concept."""
-        words = self.meaning(one, node, scope, notes, ends=False).rstrip(".")
+        words = without_full_stop(self.meaning(one, node, scope, notes, ends=False))
         words = words[:1].lower() + words[1:]
         return f"{words}, and to false when it isn't" if TRUTH.match(words) else words
 
@@ -172,7 +173,7 @@ class Wording:
             return None
         if (truth or leans) and not TRUTH.match(meaning.entries[0].text):
             return None
-        words = self.meaning(meaning, node, scope, notes, ends=False).rstrip(".")
+        words = without_full_stop(self.meaning(meaning, node, scope, notes, ends=False))
         if not no or not TRUTH.match(words):
             return statement(words, no, scope)
         # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
@@ -297,7 +298,7 @@ def sentence_case(words: str, before: str) -> str:
     before = before.strip(" ")
     if not before:
         return words
-    if before[-1] in ".!?":
+    if re.search(rf"{SENTENCE_END}$", before):
         return words[:1].upper() + words[1:]
     return words[0].lower() + words[1:] if ARTICLE.match(words) else words
 
@@ -313,8 +314,8 @@ def repeated_noun(words: str, match) -> int:
 
 def first_sentence(text: str) -> Tuple[str, str]:
     """A sentence ends before a capital letter, and a title such as "Mr." ends none."""
-    for end in re.finditer(r"[.!?]( +)", text):
-        following, sentence = text[end.end():], text[:end.start() + 1]
+    for end in re.finditer(rf"{SENTENCE_END}( +)", text):
+        following, sentence = text[end.end():], text[:end.start(1)]
         is_capital = following[:1].lower() != following[:1]
         if is_capital and not re.search(rf"(?<!{LETTER})(?:Mr|Mrs|Ms|Dr|St)\.$", sentence):
             return sentence, following

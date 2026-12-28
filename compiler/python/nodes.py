@@ -98,6 +98,15 @@ def small(text: str) -> str:
     return "".join(map(small_letter, text))
 
 
+# A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`.
+FULL_STOP = r"(?<=[^ /\\.])\.+"
+SENTENCE_END = rf"(?:{FULL_STOP}|[!?])"
+
+
+def without_full_stop(words: str) -> str:
+    return re.sub(rf"{FULL_STOP}$", "", words)
+
+
 def any_case(words: str) -> str:
     """A pattern that finds the words in small letters and in capitals."""
     return "".join(map(both_cases, words))

@@ -8,7 +8,8 @@ from typing import List, Optional, Tuple
 import markdown
 from markdown import Line, Step, ended
 from names import Names, defined
-from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content, keyword
+from nodes import (LETTER, SENTENCE_END, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content,
+                   keyword, without_full_stop)
 from reader import (assignment, check_name, content_lines, content_of, has_statements, is_process, is_value, lines_of_text,
                     list_items, only_defines, split_condition, statements, title, without_stop)
 from scope import Scope
@@ -208,12 +209,12 @@ class Translator:
                 continue
             known_already.append(meaning)
             clauses.append(clause(name.replace("_", " "), self._carry_out(meaning, node, scope)))
-        text = text.rstrip(" .,:;")
+        text = without_stop(text.rstrip(" ,:;"))
         if len(clauses) == 1:
             return Step(f"{text}, where {clauses[0].text}", notes + clauses[0].notes, clauses[0].steps, explains=True)
-        if any(one.steps or re.search(r"[.!?] ", one.text) for one in clauses):
+        if any(one.steps or re.search(rf"{SENTENCE_END} ", one.text) for one in clauses):
             return Step(f"{text}, where:", notes, clauses, explains=True)
-        *first, last = [one.text.rstrip(".") for one in clauses]
+        *first, last = [without_full_stop(one.text) for one in clauses]
         notes += [note for one in clauses for note in one.notes]
         return Step(f"{text}, where {', '.join(first)}, and {last}", notes, explains=True)
 
@@ -245,7 +246,7 @@ class Translator:
         if not steps:
             return
         is_sentence = len(steps) == 1 and not steps[0].steps and not re.search(r"\. |:$", steps[0].text)
-        text = steps[0].text.rstrip(".") if is_sentence else action.name.replace("_", " ")
+        text = without_full_stop(steps[0].text) if is_sentence else action.name.replace("_", " ")
         self._wording.note_kind(action, text, scope, steps[0].notes)
 
     def _process_step(self, process: Source, scope: Scope) -> Step:
@@ -341,7 +342,7 @@ def check_statement(node: Node) -> None:
 
 
 def is_bare(words: str) -> bool:
-    return bool(re.fullmatch(r"[ .,:;!?]*", words))
+    return bool(re.fullmatch(r"\.*[ ,:;!?]*", words))
 
 
 def clause(name: str, steps: List[Step]) -> Step:
