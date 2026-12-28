@@ -222,7 +222,12 @@ def split_condition(text: str) -> Tuple[str, str]:
     found = IF.search(mask_quoted(text))
     if not found:
         return text.strip(" "), ""
-    return text[:found.start()].strip(" "), text[found.end():].strip(" ").rstrip(" ?:")
+    return text[:found.start()].strip(" ").rstrip(" ,"), without_stop(text[found.end():].strip(" ").rstrip(" ?:"))
+
+
+def without_stop(text: str) -> str:
+    """The text without the mark that ends a sentence. The dots of a path stay."""
+    return re.sub(r"""(?<=[\w)"'`>])[.!]+$""", "", text)
 
 
 def mask_quoted(text: str) -> str:

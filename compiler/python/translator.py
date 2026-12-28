@@ -10,7 +10,8 @@ from markdown import Line, Step, ended
 from names import Names, defined
 from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content, keyword
 from reader import (assignment, check_name, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
-                    only_defines, split_condition, statements, title)
+                    only_defines, split_condition, statements, title,
+                    without_stop)
 from scope import Scope
 from wording import Wording, begins_with_value, is_concept, known
 
@@ -155,7 +156,7 @@ class Translator:
         add = ADD_TO.fullmatch(head) if is_tag else None
         if add:
             return [self._add_to(add.group(1), add.group(2), node, scope)]
-        parts = AND.split(head)
+        parts = AND.split(without_stop(head))
         meanings = [scope.find(part) for part in parts]
         is_word = [isinstance(one, Variable) or (not is_tag and scope.is_own(one)) for one in meanings]
         if all(meanings) and not any(is_word):
