@@ -51,6 +51,12 @@ module Llmtml
   # same as no other letter.
   def self.small(text) = text.chars.map { |letter| small_letter(letter) }.join
 
+  # A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`.
+  FULL_STOP = %r{(?<=[^ /\\.])\.+}
+  SENTENCE_END = /(?:#{FULL_STOP}|[!?])/
+
+  def self.without_full_stop(words) = words.sub(/#{FULL_STOP}\z/, "")
+
   # A pattern that finds the words in small letters and in capitals.
   def self.any_case(words)
     words.chars.map { |letter| [small_letter(letter), capital(letter)].uniq }

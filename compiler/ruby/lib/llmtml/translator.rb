@@ -214,7 +214,7 @@ module Llmtml
       meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value? && !Wording.concept?(meaning))
     end
 
-    def bare?(words) = words.match?(/\A[ .,:;!?]*\z/)
+    def bare?(words) = words.match?(/\A\.*[ ,:;!?]*\z/)
 
     # The steps of names that are carried out one by one: processes with their words, as in `<check_stock for the bar>`, and
     # names with nothing but a stop after them. There are none for any other tag.
@@ -244,7 +244,7 @@ module Llmtml
         clauses[meaning] ||= clause(spaced, carry_out(meaning, node, scope))
         "#{spaced}#{said}#{joints[index]}"
       end
-      explained("#{opening}#{words.join}".sub(/[ .,:;]+\z/, ""), notes, clauses.values)
+      explained(Reader.without_stop("#{opening}#{words.join}".sub(/[ ,:;]+\z/, "")), notes, clauses.values)
     end
 
     # What a name means goes in the same line when it is one instruction, and under the line when it has more.
@@ -261,11 +261,11 @@ module Llmtml
       if clauses.size == 1
         return Step.new("#{text}, where #{only.text}", notes + only.notes, only.steps, false, false, true)
       end
-      if clauses.any? { |one| one.steps.any? || one.text.match?(/[.!?] /) }
+      if clauses.any? { |one| one.steps.any? || one.text.match?(/#{SENTENCE_END} /) }
         return Step.new("#{text}, where:", notes, clauses, false, false, true)
       end
 
-      *first, last = clauses.map { |one| one.text.sub(/\.+\z/, "") }
+      *first, last = clauses.map { |one| Llmtml.without_full_stop(one.text) }
       Step.new("#{text}, where #{first.join(", ")}, and #{last}", notes + clauses.flat_map(&:notes), [], false, false, true)
     end
 
@@ -311,7 +311,7 @@ module Llmtml
       return unless first
 
       is_sentence = steps.size == 1 && first.steps.empty? && !first.text.match?(/\. |:\z/)
-      words = is_sentence ? first.text.sub(/\.+\z/, "") : action.name.tr("_", " ")
+      words = is_sentence ? Llmtml.without_full_stop(first.text) : action.name.tr("_", " ")
       @wording.note_kind(action, words, scope, first.notes)
     end
 

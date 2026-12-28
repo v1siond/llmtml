@@ -282,7 +282,7 @@ module Llmtml
     end
 
     # The text without the mark that ends a sentence. The dots of a path stay.
-    def without_stop(text) = text.sub(/(?<=[\p{L}\p{N}_)"'`>])[.!]+\z/, "")
+    def without_stop(text) = text.sub(/(?:#{FULL_STOP}|!)+\z/, "")
 
     # The text with everything in quotes or backticks covered, at the same positions.
     def mask_quoted(text) = text.gsub(/"[^"]*"|`[^`]*`/) { |quoted| "." * quoted.length }

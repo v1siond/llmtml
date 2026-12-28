@@ -66,7 +66,7 @@ module Llmtml
       first, *others = Reader.lines_of_text(meaning.lines)
       if ends && others.empty? && first.items.empty?
         words = phrase(first.text, first.node, inner, notes)
-        note_kind(meaning, without_period(words), scope, notes)
+        note_kind(meaning, Llmtml.without_full_stop(words), scope, notes)
         return words
       end
 
@@ -76,7 +76,7 @@ module Llmtml
       words = phrase(sentence, first.node, inner, notes, ends: false)
       lines = [Entry.new(first.node, rest, first.items, []), *others]
       note_rest(meaning, lines, inner, notes) unless noted?(notes, meaning)
-      note_kind(meaning, without_period(words), scope, notes)
+      note_kind(meaning, Llmtml.without_full_stop(words), scope, notes)
       words
     end
 
@@ -88,7 +88,7 @@ module Llmtml
 
     # What a value holds when it is a concept.
     def concept(one, node, scope, notes)
-      words = Markdown.first_letter(without_period(meaning(one, node, scope, notes, ends: false)), :downcase)
+      words = Markdown.first_letter(Llmtml.without_full_stop(meaning(one, node, scope, notes, ends: false)), :downcase)
       words.match?(TRUTH) ? "#{words}, and to false when it isn't" : words
     end
 
@@ -171,8 +171,6 @@ module Llmtml
 
     def value?(meaning) = meaning.is_a?(Definition) && meaning.value?
 
-    def without_period(words) = words.sub(/\.+\z/, "")
-
     # The meaning with the letter and the brackets it needs in its place. A value keeps its first letter.
     def fitted_in(words, match, scope)
       is_value = match.named_captures["determiner"].nil? && value?(scope.find(written_name(match)))
@@ -204,7 +202,7 @@ module Llmtml
 
       ends &&= match.post_match.match?(/\A[ .!?]*\z/)
       words = meaning(meaning, node, scope, notes, ends: ends)
-      words = without_period(words) if !value?(meaning) && (match.post_match != "" || !ends)
+      words = Llmtml.without_full_stop(words) if !value?(meaning) && (match.post_match != "" || !ends)
       after_determiner(found["determiner"], words, value?(meaning))
     end
 
@@ -265,7 +263,7 @@ module Llmtml
       return if !meaning.is_a?(Definition) || scope.own?(meaning) || meaning.value?
       return if (truth || leans) && !meaning.lines.first.text.match?(TRUTH)
 
-      words = without_period(meaning(meaning, node, scope, notes, ends: false))
+      words = Llmtml.without_full_stop(meaning(meaning, node, scope, notes, ends: false))
       return statement(words, no, scope) if no == "" || !words.match?(TRUTH)
 
       # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
@@ -298,7 +296,7 @@ module Llmtml
     def sentence_case(words, written)
       before = Llmtml.trim(written)
       return words if before == ""
-      return Markdown.first_letter(words, :upcase) if before.match?(/[.!?]\z/)
+      return Markdown.first_letter(words, :upcase) if before.match?(/#{SENTENCE_END}\z/)
 
       words.match?(ARTICLE) ? Markdown.first_letter(words, :downcase) : words
     end
@@ -314,8 +312,8 @@ module Llmtml
     # A sentence ends before a capital letter, and a title such as "Mr." ends none.
     def first_sentence(text)
       position = 0
-      while (ending = text.match(/[.!?]( +)/, position))
-        sentence = text[0..ending.begin(0)]
+      while (ending = text.match(/#{SENTENCE_END}( +)/, position))
+        sentence = text[0...ending.begin(1)]
         first = ending.post_match[0].to_s
         is_title = sentence.match?(/(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.\z/)
         return [sentence, ending.post_match] if first.downcase != first && !is_title
