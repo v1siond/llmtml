@@ -138,8 +138,10 @@ defmodule Llmtml.Names do
   defp variables(names, program, process) do
     paths = names |> reached([program.path], [process.path]) |> List.delete(program.path) |> Enum.sort()
     sources = Enum.map(paths, &Folder.source(names.folder, &1)) ++ [program]
-    Enum.reduce(sources, %{}, &Map.merge(&2, assigned(&1.nodes)))
+    assigned_in(sources)
   end
+
+  defp assigned_in(sources), do: Enum.reduce(sources, %{}, &Map.merge(&2, assigned(&1.nodes)))
 
   defp reached(_names, [], _seen), do: []
 
@@ -177,10 +179,16 @@ defmodule Llmtml.Names do
     if Node.content(node) in [nil, :process], do: Enum.flat_map(block, &carried_out/1), else: []
   end
 
-  @doc "Every definition of the files that only define names, for a text that names what its program loads."
-  def all_definitions(names) do
-    names.folder.sources
-    |> Enum.filter(&Source.definitions?/1)
-    |> Enum.reduce(%{}, &Scope.merge(&2, defined(&1)))
+  @doc """
+  Every value of the folder and every definition of the files that only define names, for a text that names what its
+  program loads or sets.
+  """
+  def all(names) do
+    definitions =
+      names.folder.sources
+      |> Enum.filter(&Source.definitions?/1)
+      |> Enum.reduce(%{}, &Scope.merge(&2, defined(&1)))
+
+    names.folder.sources |> assigned_in() |> Map.merge(definitions)
   end
 end

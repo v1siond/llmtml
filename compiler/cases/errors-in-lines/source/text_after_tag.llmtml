@@ -1,0 +1,6 @@
+<define stay>
+  - wait
+  <if it is late>
+    - go home
+  or stay here
+<stay>

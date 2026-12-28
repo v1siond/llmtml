@@ -25,7 +25,7 @@ defmodule Llmtml.Translator do
 
   # The text of a definition may name what its program loads, so a name the file lacks is looked up in the others.
   defp definitions(source, names) do
-    others = %Scope{names: Names.all_definitions(names), only_as_written: true}
+    others = %Scope{names: Names.all(names), only_as_written: true}
 
     Enum.flat_map(source.definitions, fn definition ->
       scope = Scope.enter(others, definition, names.own[source.path])
@@ -136,7 +136,7 @@ defmodule Llmtml.Translator do
   defp line("load", entry, scope, after_if, names) do
     case Names.loaded_at(names, entry.node) do
       nil -> statement_line(nil, entry, scope, names)
-      {loads, brought} -> {[], {load(scope, loads, brought), after_if}}
+      {loads, brought} -> {[], {Scope.load(scope, loads, brought), after_if}}
     end
   end
 
@@ -155,15 +155,13 @@ defmodule Llmtml.Translator do
     {steps, {scope, last != nil and last.condition and last.text != "otherwise"}}
   end
 
-  defp load(scope, loads, brought),
-    do: %{scope | names: Map.merge(scope.names, loads), brought: Scope.merge(scope.brought, brought)}
-
   defp statement(%{node: %{type: type} = node}, _otherwise, scope, names) when type in [:plain, :set],
     do: assignment(Reader.assignment(node), node, scope, names)
 
   defp statement(%{node: node} = entry, otherwise, scope, names) do
     check_statement(node)
     {head, condition} = Reader.split_condition(otherwise || entry.text)
+    if head == "", do: check_no_list(entry)
     {opening, notes} = opening(condition, otherwise != nil, node, scope, names)
     {steps, scope} = if head == "", do: {[], scope}, else: head(head, entry, scope, names)
     {block, scope} = entry.children |> Reader.statements() |> steps(scope, names)
@@ -173,6 +171,12 @@ defmodule Llmtml.Translator do
     end
 
     {with_opening(opening, notes, steps, block), scope}
+  end
+
+  # Names that are carried out and a condition have no place for a list, so it would be lost.
+  defp check_no_list(entry) do
+    if entry.items != [],
+      do: raise(Error, {entry.node, "a list goes with an instruction in words, and this line has none"})
   end
 
   defp check_statement(node) do
@@ -213,7 +217,9 @@ defmodule Llmtml.Translator do
     do: {[add_to(Wording.known(list, entry.node, scope), list, item, entry.node, scope, names)], scope}
 
   defp head_form(nil, type, parts, meanings, {head, entry, scope, names} = context) do
-    can_run = Enum.all?(meanings, &(&1 != nil and not match?({:variable, _}, &1)))
+    is_word = &(match?({:variable, _}, &1) or (type == :dash and Scope.own?(scope, &1)))
+    can_run = Enum.all?(meanings, &(&1 != nil and not is_word.(&1)))
+    if can_run, do: check_no_list(entry)
     only_words = Enum.all?(parts, &(&1 =~ ~r/^[\p{L}\p{N}_-]+$/u))
 
     cond do
@@ -357,7 +363,8 @@ defmodule Llmtml.Translator do
 
   defp assignment({name, value}, node, scope, names) do
     [_, instruction] = Regex.run(~r/^<(.*)>$/, value) || [nil, nil]
-    meaning = Scope.find(scope, String.trim(instruction || value, " "))
+    found = Scope.find(scope, String.trim(instruction || value, " "))
+    meaning = if instruction || not Scope.own?(scope, found), do: found
     items = value_items(meaning, value)
     form = value_form(items, meaning, instruction)
 

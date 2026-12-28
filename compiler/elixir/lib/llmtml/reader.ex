@@ -208,6 +208,15 @@ defmodule Llmtml.Reader do
   defp add_line(%{type: :plain, text: text} = node, {[], in_list}) when text != "[",
     do: add_line(%{node | children: []}, {[%{entry(node) | text: ""}], in_list})
 
+  defp add_line(%{type: :plain} = node, {[%{node: %{type: type}} | _], _in_list}) when type in [:tag, :set] do
+    reasons = %{
+      set: "nothing can be written under a line that sets a value",
+      tag: "an instruction written out as text begins with a dash, and a line that continues it goes further in"
+    }
+
+    raise Error, {node, reasons[type]}
+  end
+
   defp add_line(%{type: :plain} = node, {entries, in_list}) do
     lost = Enum.find(node.children, &(&1.type != :plain))
 
