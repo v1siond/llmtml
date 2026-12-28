@@ -165,7 +165,7 @@ module Llmtml
       add = node.tag? && head.match(ADD_TO)
       return [add_to(add[1], add[2], node, scope)] if add
 
-      parts = head.split(AND, -1)
+      parts = Reader.without_stop(head).split(AND, -1)
       meanings = parts.map { |part| scope.find(part) }
       if meanings.all? { |one| one && !one.is_a?(Variable) && (node.tag? || !scope.own?(one)) }
         check_no_list(line)

@@ -277,8 +277,12 @@ module Llmtml
       start = mask_quoted(text).index(IF)
       return [Llmtml.trim(text), ""] unless start
 
-      [Llmtml.trim(text[0...start]), Llmtml.trim(text[(start + 2)..]).sub(/[ ?:]+\z/, "")]
+      [Llmtml.trim(text[0...start]).sub(/[ ,]+\z/, ""),
+       without_stop(Llmtml.trim(text[(start + 2)..]).sub(/[ ?:]+\z/, ""))]
     end
+
+    # The text without the mark that ends a sentence. The dots of a path stay.
+    def without_stop(text) = text.sub(/(?<=[\p{L}\p{N}_)"'`>])[.!]+\z/, "")
 
     # The text with everything in quotes or backticks covered, at the same positions.
     def mask_quoted(text) = text.gsub(/"[^"]*"|`[^`]*`/) { |quoted| "." * quoted.length }
