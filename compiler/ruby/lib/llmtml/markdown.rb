@@ -5,7 +5,7 @@ module Llmtml
   Line = Struct.new(:text, :items, :place)
 
   # With `as_written` the text keeps a small letter at the beginning.
-  Step = Struct.new(:text, :notes, :steps, :condition, :as_written)
+  Step = Struct.new(:text, :notes, :steps, :condition, :as_written, :explains)
 
   # Writes lines, lists and numbered steps.
   module Markdown

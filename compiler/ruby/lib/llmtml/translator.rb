@@ -141,8 +141,9 @@ module Llmtml
       end
       return [Step.new(opening, notes, steps + block, true)] unless opening == ""
 
-      # An action can end in a condition of its own, and that one doesn't decide about the block.
-      return steps + block if steps.last.condition
+      # An action can end in a condition of its own, and that one doesn't decide about the block. A step that explains its
+      # names has their meaning under it, so the block comes after it.
+      return steps + block if steps.last.condition || steps.last.explains
 
       steps.last.steps += block
       steps
@@ -178,7 +179,7 @@ module Llmtml
 
       check_names(head, parts, node, scope) if node.tag?
       leading = node.tag? ? leading_names(head, scope) : []
-      return leading.flat_map { |one| with_words(*one, node, scope) } if leading.any?
+      return run_each(leading, node, scope) || [sentence("", leading, head, node, scope)] if leading.any?
 
       [in_words(head, line, scope)]
     end
@@ -191,16 +192,13 @@ module Llmtml
       raise Error.new(node, "#{head} holds a variable, and a variable can't be carried out")
     end
 
-    # The names a line begins with, each with its meaning, the words after it and what ends the step.
+    # The names a line begins with, each with its meaning and the words after it.
     #
     # `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the whole
-    # line begins with one, so the step says which of its words the steps under it explain.
+    # line begins with one.
     def leading_names(head, scope)
       each = head.split(AND, -1).map { |part| leading_name(part, scope) }
-      return each.map { |one| [*one, ":"] } if each.all?
-
-      first = leading_name(head, scope)
-      first ? [[*first, ", where #{first[1].tr("_", " ")} means this:"]] : []
+      each.all? ? each : [leading_name(head, scope)].compact
     end
 
     # The longest name that a text begins with, its meaning and the rest, when the name is something to carry out.
@@ -216,17 +214,59 @@ module Llmtml
       meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value? && !Wording.concept?(meaning))
     end
 
-    # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
-    def with_words(meaning, name, words, ending, node, scope)
-      notes = []
-      text = @wording.phrase(words, node, scope, notes)
-      steps = carry_out(meaning, node, scope)
-      return steps if words.match?(/\A[ .,:;!?]*\z/)
-      return [Step.new(name.tr("_", " ") + text + ending, notes, steps)] unless meaning.is_a?(Source)
+    def bare?(words) = words.match?(/\A[ .,:;!?]*\z/)
 
-      step = steps.first
-      opening = "carry out #{meaning.title}"
-      [Step.new("#{opening}#{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
+    # The steps of names that are carried out one by one: processes with their words, as in `<check_stock for the bar>`, and
+    # names with nothing but a stop after them. There are none for any other tag.
+    def run_each(leading, node, scope)
+      return unless leading.all? { |one| one.first.is_a?(Source) } || leading.all? { |one| bare?(one.last) }
+
+      leading.flat_map do |meaning, _name, words|
+        next carry_out(meaning, node, scope) unless meaning.is_a?(Source)
+
+        notes = []
+        text = bare?(words) ? "" : @wording.phrase(words, node, scope, notes)
+        step = carry_out(meaning, node, scope).first
+        opening = "carry out #{meaning.title}"
+        [Step.new("#{opening}#{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
+      end
+    end
+
+    # `<reject the late order>` keeps its sentence, and what its names mean comes after it. Nothing in the words says if a
+    # name is an action or a thing, and this way it reads right for both.
+    def sentence(opening, leading, head, node, scope)
+      joints = leading.size > 1 ? head.scan(AND) : []
+      notes = []
+      clauses = {}.compare_by_identity
+      words = leading.each_with_index.map do |(meaning, name, rest), index|
+        spaced = name.tr("_", " ")
+        said = @wording.phrase(rest, node, scope, notes)
+        clauses[meaning] ||= clause(spaced, carry_out(meaning, node, scope))
+        "#{spaced}#{said}#{joints[index]}"
+      end
+      explained("#{opening}#{words.join}".sub(/[ .,:;]+\z/, ""), notes, clauses.values)
+    end
+
+    # What a name means goes in the same line when it is one instruction, and under the line when it has more.
+    def clause(name, steps)
+      only = steps.first
+      is_long = steps.size > 1 || only.condition || only.steps.any? || only.text.end_with?(":")
+      return Step.new("#{name} means this:", [], steps) if is_long
+
+      Step.new("#{name} means: #{only.text}", only.notes, [])
+    end
+
+    def explained(text, notes, clauses)
+      only = clauses.first
+      if clauses.size == 1
+        return Step.new("#{text}, where #{only.text}", notes + only.notes, only.steps, false, false, true)
+      end
+      if clauses.any? { |one| one.steps.any? || one.text.match?(/[.!?] /) }
+        return Step.new("#{text}, where:", notes, clauses, false, false, true)
+      end
+
+      *first, last = clauses.map { |one| one.text.sub(/\.+\z/, "") }
+      Step.new("#{text}, where #{first.join(", ")}, and #{last}", notes + clauses.flat_map(&:notes), [], false, false, true)
     end
 
     def in_words(head, line, scope)
@@ -344,14 +384,16 @@ module Llmtml
         return Step.new("set #{name} to #{@wording.concept(meaning, node, scope, notes)}", notes, [])
       end
       if meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
-        return Step.new("do this and keep the result as #{name}:", [], carry_out(meaning, node, scope))
+        return Step.new("set #{name} to the result of this:", [], carry_out(meaning, node, scope))
       end
 
-      # An instruction that begins with a name carries it out, the same as a tag does.
+      # An instruction that begins with a name is read the same as a tag.
       leading = in_brackets && !meaning ? leading_names(text, scope) : []
       if leading.any?
-        steps = leading.flat_map { |one| with_words(*one, node, scope) }
-        return Step.new("do this and keep the result as #{name}:", [], steps)
+        steps = run_each(leading, node, scope)
+        return Step.new("set #{name} to the result of this:", [], steps) if steps
+
+        return sentence("set #{name} to the result of this: ", leading, text, node, scope)
       end
 
       opening = in_brackets && !meaning ? "set #{name} to the result of this: " : "set #{name} to "
