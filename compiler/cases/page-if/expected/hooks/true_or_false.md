@@ -13,3 +13,6 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 7. If (it is not true that a guest is at the door) and the stove is hot: work.
 8. If (it is not true that (there are ten orders or the cook is alone)) or a guest is at the door: work.
 9. If a guest is at the door: rest.
+10. If it rains, or (it is not true that a guest is at the door) and the stove is hot: work.
+11. If it rains, or a guest is at the door: work.
+12. If it rains, and (there are ten orders or the cook is alone): work.

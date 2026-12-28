@@ -13,3 +13,6 @@
 - work if not waiting and the stove is hot
 - work if not busy or waiting
 - rest if waiting.
+- work if it rains, or not waiting and the stove is hot
+- work if it rains, or waiting
+- work if it rains, and busy

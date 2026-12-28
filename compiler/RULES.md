@@ -40,7 +40,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `declarations.md` | A definition and a loaded name hold to the end of the file, also from inside a block | `page-declarations/hooks/to_the_end_of_the_file` |
 | `declarations.md` | A value holds for as long as the agent uses the program | `values-that-last` |
 | `declarations.md` | Another agent doesn't see the variables | nothing to write, `page-declarations/hooks/another_agent` keeps the line as it is |
-| `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name` |
+| `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name`, `page-concepts/hooks/long_meanings` |
 | `concepts.md` | A concept executes nothing, also at the start of a tag | `page-concepts/hooks/at_the_start_of_a_tag`, `page-concepts/hooks/any_first_word` |
 | `concepts.md` | A path or a command is copied letter by letter | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
 | `concepts.md` | Every program can load the global concepts | `page-concepts/hooks/in_place_of_the_name` |
@@ -85,7 +85,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `if.md` | A condition goes to the end of its line | `page-if/hooks/to_the_end_of_the_line` |
 | `processes.md` | A process has a name, a description, rules, loads and statements | `page-processes/shared/processes/check_stock` |
 | `processes.md` | A process is found by its Process Name | `page-processes/hooks/run` |
-| `processes.md` | The program goes on after the tag of the process | `page-processes/hooks/run` |
+| `processes.md` | The program goes on after the tag of the process | `page-processes/hooks/run`, `page-processes/hooks/with_words` |
 | `processes.md` | A statement of the process can end the program | nothing to write, the text of the statement says it |
 | `programs.md` | A program has a name, a description, loads and statements | `page-programs/hooks/check_order` |
 | `rules.md` | A rule has a name, a description and instructions | `page-rules/rules/clean_hands` |

@@ -25,3 +25,10 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 19. Wait at night.
     - Note: Then go home
 20. Clean the chair of {table} now.
+21. Run git diff main.. now.
+22. Open folder ../.., where open folder means: open the door of the folder.
+23. Open folder ../.., where open folder means: open the door of the folder.
+24. Go to ../..
+25. Go to ../.. Then wave.
+26. Run git add . Then go to ../..
+27. Say the paper with the price.

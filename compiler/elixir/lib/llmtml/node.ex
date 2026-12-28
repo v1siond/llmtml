@@ -37,9 +37,10 @@ defmodule Llmtml.Node do
   def small(text), do: for(<<letter::utf8 <- text>>, into: "", do: small_letter(<<letter::utf8>>))
 
   @doc """
-  A pattern that finds a full stop. A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`.
+  A pattern that finds a full stop. A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`,
+  and so do two dots, as in `git diff main..`.
   """
-  def full_stop, do: ~S"(?<=[^ /\\.])\.+"
+  def full_stop, do: ~S"(?<=[^ /\\.])(?:\.(?!\.)|\.{3,})"
 
   @doc "A pattern that finds the end of a sentence."
   def sentence_end, do: "(?:#{full_stop()}|[!?])"

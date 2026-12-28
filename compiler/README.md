@@ -141,7 +141,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Capitals make no difference when each letter is the other's own pair, so `CRÈME` is the same name as `crème`. `STRASSE` isn't the same as `straße`, because the capital of ß is two letters, and İ has no pair either. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
 
-A dot after a space, a slash or another dot belongs to a path or a command, as in `../..` and `git add .`, so we never take it for the end of a sentence. Any other dot at the end of a text is a full stop. We leave it out when the sentence goes on after it.
+A dot after a space, a slash of either kind or another dot belongs to a path or a command, as in `../..` and `git add .`. Two dots at the end do too, as in `git diff main..`. We never take them for the end of a sentence, and we write no full stop after them. When a process has a description and the words of its tag end in such a path, the description goes under the line as a note. Any other dot at the end of a text is a full stop. We leave it out when the sentence goes on after it, also when the text is a command with a dash.
 
 Each language brings its own list of the letters that exist. A letter that Unicode added in the last years can be new for one compiler and known for another. Then a name with that letter can come out different.
 

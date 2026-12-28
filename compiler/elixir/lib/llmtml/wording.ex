@@ -72,7 +72,7 @@ defmodule Llmtml.Wording do
     match = match_of(found, context.text)
     done = done <> binary_part(context.text, position, start - position)
     {text, notes} = if match.code, do: {match.whole, notes}, else: replacement(match, notes, context)
-    skipped = repeated_noun(text, match)
+    skipped = repeated_noun(text, match) + extra_stop(text, match.after)
     replace_from(start + length + skipped, done <> fitted_in(text, match, context.scope), notes, context)
   end
 
@@ -306,7 +306,9 @@ defmodule Llmtml.Wording do
   def condition(text, node, scope, names, notes) do
     scope = %{scope | in_condition: true}
     check_single_word(Regex.run(~r/^(?:#{@not_word} +)?(\p{L}[\p{L}\p{N}_-]*)$/u, text), node, scope)
-    parts = Regex.split(~r/ *, *| +(?:#{@and_or}) +/, Reader.mask_quoted(text), include_captures: true)
+
+    parts =
+      Regex.split(~r/ *, *(?:(?:#{@and_or}) +)?| +(?:#{@and_or}) +/, Reader.mask_quoted(text), include_captures: true)
 
     {words, {notes, _before, _position}} =
       parts
@@ -440,6 +442,11 @@ defmodule Llmtml.Wording do
   @doc "The text with its first letter changed."
   def first_letter("", _change), do: ""
   def first_letter(<<first::utf8, rest::binary>>, change), do: change.(<<first::utf8>>) <> rest
+
+  # A path that ends in dots needs no full stop after it, because one more dot would make another path.
+  defp extra_stop(text, rest) do
+    if String.ends_with?(text, ".") and rest =~ ~r/^\.(?![#{@letter}.])/u, do: 1, else: 0
+  end
 
   # `cook helper`, with cook as "a helper that ...", says helper once.
   defp repeated_noun(text, %{whole: text}), do: 0

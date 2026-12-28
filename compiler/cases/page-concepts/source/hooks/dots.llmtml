@@ -24,6 +24,8 @@
   - wait... Then go home
 <define seat>
   - the chair of {table}.
+<define diff>
+  - git diff main..
 <open_folder ../..>
 <open_folder <shop_folder>>
 <open_folder .>
@@ -44,3 +46,10 @@ far = far_folder
 - close the door. <bill> is ready
 - wait_long at night
 - clean the seat now
+- run <diff> now
+<open_folder <shop_folder>.>
+<open_folder <dash_folder>.>
+- go to <dash_folder>.
+- go to <shop_folder>. Then wave.
+- run <dash_stage>. Then go to <dash_folder>.
+- say <bill>.

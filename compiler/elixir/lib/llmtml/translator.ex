@@ -227,19 +227,20 @@ defmodule Llmtml.Translator do
   # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
   defp head(head, %{node: node} = entry, scope, names) do
     add = node.type == :tag && Regex.run(~r/^#{@add_to} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)$/u, head)
-    parts = head |> Reader.without_stop() |> parts()
+    said = Reader.without_stop(head)
+    parts = parts(said)
     meanings = Enum.map(parts, &Scope.find(scope, &1))
-    head_form(add || nil, node.type, parts, meanings, {head, entry, scope, names})
+    head_form(add || nil, node.type, parts, meanings, {head, said, entry, scope, names})
   end
 
   defp between_parts, do: ~r/ *, *(?:#{@and_word} +)?| +#{@and_word} +/
 
   defp parts(head), do: String.split(head, between_parts())
 
-  defp head_form([_, list, item], _type, _parts, _meanings, {_head, entry, scope, names}),
+  defp head_form([_, list, item], _type, _parts, _meanings, {_head, _said, entry, scope, names}),
     do: {[add_to(Wording.known(list, entry.node, scope), list, item, entry.node, scope, names)], scope}
 
-  defp head_form(nil, type, parts, meanings, {head, entry, scope, names} = context) do
+  defp head_form(nil, type, parts, meanings, {head, said, entry, scope, names} = context) do
     is_word = &(match?({:variable, _}, &1) or (type == :dash and Scope.own?(scope, &1)))
     can_run = Enum.all?(meanings, &(&1 != nil and not is_word.(&1)))
     if can_run, do: check_no_list(entry)
@@ -248,17 +249,17 @@ defmodule Llmtml.Translator do
     cond do
       can_run -> carry_out_all(parts, entry.node, scope, names)
       type == :tag and only_words -> refuse(parts, context)
-      type == :tag -> begins_with_names(leading_names(parts, head, scope), head, entry, scope, names)
+      type == :tag -> begins_with_names(leading_names(parts, said, scope), context)
       true -> {[in_words(head, entry, scope, names)], scope}
     end
   end
 
-  defp begins_with_names([], head, entry, scope, names), do: {[in_words(head, entry, scope, names)], scope}
+  defp begins_with_names([], {head, _said, entry, scope, names}), do: {[in_words(head, entry, scope, names)], scope}
 
-  defp begins_with_names(leading, head, entry, scope, names) do
+  defp begins_with_names(leading, {_head, said, entry, scope, names}) do
     if one_by_one?(leading),
       do: Enum.flat_map_reduce(leading, scope, &run_alone(&1, entry.node, &2, names)),
-      else: sentence("", leading, head, entry.node, scope, names)
+      else: sentence("", leading, said, entry.node, scope, names)
   end
 
   # `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the
@@ -296,13 +297,24 @@ defmodule Llmtml.Translator do
   defp bare?(words), do: words =~ ~r/^\.*[ ,:;!?]*$/
 
   defp run_alone({%Source{} = process, _name, words}, node, scope, names) do
-    {text, notes} = if bare?(words), do: {"", []}, else: Wording.phrase(words, node, scope, names, [])
+    {text, notes} = if bare?(words), do: {"", []}, else: Wording.phrase(words, node, scope, names, [], ends: false)
     {[step], scope} = carry_out(process, node, scope, names)
     title = "carry out #{Source.title(process)}"
-    {[%{step | text: String.replace_prefix(step.text, title, title <> text), notes: notes ++ step.notes}], scope}
+    {text, more} = with_description(title <> text, String.replace_prefix(step.text, title, ""))
+    {[%{step | text: text, notes: notes ++ more ++ step.notes}], scope}
   end
 
   defp run_alone({definition, _name, _words}, node, scope, names), do: carry_out(definition, node, scope, names)
+
+  # The description of a process follows its name as a sentence. After a path that ends in dots it is a note, because one
+  # more dot would make another path.
+  defp with_description(opening, ". " <> description = rest) do
+    if String.ends_with?(opening, "."),
+      do: {opening, [%{text: "Note: #{description}", items: []}]},
+      else: {opening <> rest, []}
+  end
+
+  defp with_description(opening, ""), do: {opening, []}
 
   # `<reject the late order>` keeps its sentence, and what its names mean comes after it. Nothing in the words says if a
   # name is an action or a thing, and this way it reads right for both.
@@ -314,7 +326,7 @@ defmodule Llmtml.Translator do
       |> Enum.zip(joints ++ [""])
       |> Enum.reduce({opening, [], [], scope}, fn {{_meaning, name, words} = one, joint},
                                                   {text, notes, meanings, scope} ->
-        {said, notes} = Wording.phrase(words, node, scope, names, notes)
+        {said, notes} = Wording.phrase(words, node, scope, names, notes, ends: false)
         is_known = List.keymember?(meanings, elem(one, 0), 0)
         {meanings, scope} = if is_known, do: {meanings, scope}, else: add_meaning(meanings, one, node, scope, names)
         {text <> spaced(name) <> said <> joint, notes, meanings, scope}
@@ -353,7 +365,7 @@ defmodule Llmtml.Translator do
 
   defp explained(text, notes, clauses, false), do: step("#{text}, where:", notes, clauses)
 
-  defp refuse(parts, {head, entry, scope, _names}) do
+  defp refuse(parts, {head, _said, entry, scope, _names}) do
     Enum.each(parts, &Wording.known(&1, entry.node, scope))
     raise Error, {entry.node, "#{head} holds a variable, and a variable can't be carried out"}
   end
@@ -524,12 +536,14 @@ defmodule Llmtml.Translator do
 
   # An instruction that begins with a name is read the same as a tag.
   defp set(:instruction, name, text, _meaning, {_node, scope, _names} = context) do
-    case text |> parts() |> leading_names(text, scope) do
+    said = Reader.without_stop(text)
+
+    case said |> parts() |> leading_names(said, scope) do
       [] ->
         {[set_to("set #{name} to the result of this: ", text, context)], scope}
 
       leading ->
-        named_value(one_by_one?(leading), name, leading, text, context)
+        named_value(one_by_one?(leading), name, leading, said, context)
     end
   end
 
@@ -552,13 +566,13 @@ defmodule Llmtml.Translator do
   defp set(:plain, name, text, context), do: set_to("set #{name} to ", text, context)
   defp set(:name, name, text, context), do: set_to("set #{name} to ", "<#{text}>", context)
 
-  defp named_value(true, name, leading, _text, {node, scope, names}) do
+  defp named_value(true, name, leading, _said, {node, scope, names}) do
     {steps, scope} = Enum.flat_map_reduce(leading, scope, &run_alone(&1, node, &2, names))
     {[result_step(name, steps)], scope}
   end
 
-  defp named_value(false, name, leading, text, {node, scope, names}),
-    do: sentence("set #{name} to the result of this: ", leading, text, node, scope, names)
+  defp named_value(false, name, leading, said, {node, scope, names}),
+    do: sentence("set #{name} to the result of this: ", leading, said, node, scope, names)
 
   defp result_step(name, steps), do: step("set #{name} to the result of this:", [], steps)
 
