@@ -19,7 +19,7 @@ const STEPS_OPENING = 'Carry out these steps in order. Read the condition of a s
 const EXCEPTIONS_OPENING = 'These are the only cases in which a rule above is not mandatory.'
 const ELSE = new RegExp(`^${anyCase('else')}(?![\\p{L}\\p{N}_\\-]) *(.*)$`, 'su')
 const ADD_TO = new RegExp(`^${anyCase('add to')} +(\\p{L}[\\p{L}\\p{N}_ \\-]*?) *: *(.+)$`, 'su')
-const AND = new RegExp(` *, *(?:${anyCase('and')} +)?| +${anyCase('and')} +`)
+const AND = new RegExp(` *, *(?:${anyCase('and')} +)?| +${anyCase('and')} +`, 'g')
 const PROPOSED = new RegExp(`^(?:${anyCase('for each|repeat|return|takes')})(?![\\p{L}\\p{N}_\\-])`, 'u')
 
 export class Translator {
@@ -151,9 +151,11 @@ export class Translator {
       throw new LlmtmlError(node, 'nothing is carried out here, write the instruction before if or under the tag')
     }
     if (opening) return [{ text: opening, notes, steps: [...steps, ...block], isCondition: true }]
-    // An action can end in a condition of its own, and that one doesn't decide about the block.
-    if (steps[steps.length - 1].isCondition) return [...steps, ...block]
-    steps[steps.length - 1].steps.push(...block)
+    // An action can end in a condition of its own, and that one doesn't decide about the block. A step that explains its
+    // names has their meaning under it, so the block comes after it.
+    const last = steps[steps.length - 1]
+    if (last.isCondition || last.explains) return [...steps, ...block]
+    last.steps.push(...block)
     return steps
   }
 
@@ -174,23 +176,55 @@ export class Translator {
       throw new LlmtmlError(node, `${head} holds a variable, and a variable can't be carried out`)
     }
     const leading = isTag ? leadingNames(head, scope) : []
-    if (leading.length) return leading.flatMap((one) => this.#withWords(one, node, scope))
+    if (leading.length) return this.#runEach(leading, node, scope) ?? [this.#sentence('', leading, head, node, scope)]
     const notes: Line[] = []
     const text = this.#wording.phrase(head, node, scope, notes)
     const items = this.#wording.items(line, scope, notes).map((item) => ({ text: item, items: [] }))
     return [{ text, notes: [...items, ...notes], steps: [], asWritten: beginsWithValue(head, scope) }]
   }
 
-  /** `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it. */
-  #withWords({ meaning, name, words, ending }: Leading, node: Node, scope: Scope): Step[] {
+  /** The steps of names that are carried out one by one: processes with their words, as in `<check_stock for the bar>`, and
+   * names with nothing but a stop after them. There are none for any other tag. */
+  #runEach(leading: Leading[], node: Node, scope: Scope): Step[] | undefined {
+    if (!leading.every(({ meaning }) => meaning.is === 'source') && !leading.every(({ words }) => isBare(words))) return undefined
+    return leading.flatMap(({ meaning, words }) => {
+      const notes: Line[] = []
+      const text = isBare(words) ? '' : this.#wording.phrase(words, node, scope, notes)
+      const steps = this.#carryOut(meaning, node, scope)
+      if (meaning.is !== 'source') return steps
+      const [step] = steps
+      const opening = `carry out ${title(meaning)}`
+      return [{ ...step, text: `${opening}${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }]
+    })
+  }
+
+  /** `<reject the late order>` keeps its sentence, and what its names mean comes after it. Nothing in the words says if a
+   * name is an action or a thing, and this way it reads right for both. */
+  #sentence(opening: string, leading: Leading[], head: string, node: Node, scope: Scope): Step {
+    const joints = leading.length > 1 ? head.match(AND) ?? [] : []
     const notes: Line[] = []
-    const text = this.#wording.phrase(words, node, scope, notes)
-    const steps = this.#carryOut(meaning, node, scope)
-    if (/^[ .,:;!?]*$/.test(words)) return steps
-    if (meaning.is !== 'source') return [{ text: name.replaceAll('_', ' ') + text + ending, notes, steps }]
-    const [step] = steps
-    const opening = `carry out ${title(meaning)}`
-    return [{ ...step, text: `${opening}${text}${step.text.slice(opening.length)}`, notes: [...notes, ...step.notes] }]
+    const meanings = new Set<Meaning>()
+    const clauses: Step[] = []
+    let text = opening
+    leading.forEach(({ meaning, name, words }, index) => {
+      const spaced = name.replaceAll('_', ' ')
+      text += spaced + this.#wording.phrase(words, node, scope, notes) + (joints[index] ?? '')
+      if (meanings.has(meaning)) return
+      meanings.add(meaning)
+      clauses.push(clause(spaced, this.#carryOut(meaning, node, scope)))
+    })
+    text = text.replace(/[ .,:;]+$/, '')
+    if (clauses.length === 1) {
+      const [{ text: words, notes: more, steps }] = clauses
+      return { text: `${text}, where ${words}`, notes: [...notes, ...more], steps, explains: true }
+    }
+    if (clauses.some((one) => one.steps.length || /[.!?] /.test(one.text))) {
+      return { text: `${text}, where:`, notes, steps: clauses, explains: true }
+    }
+    const words = clauses.map((one) => one.text.replace(/\.+$/, ''))
+    const last = words.pop()
+    notes.push(...clauses.flatMap((one) => one.notes))
+    return { text: `${text}, where ${words.join(', ')}, and ${last}`, notes, steps: [], explains: true }
   }
 
   #addTo(name: string, item: string, node: Node, scope: Scope): Step {
@@ -286,13 +320,15 @@ export class Translator {
       return { text: `set ${name} to ${this.#wording.concept(meaning, node, scope, notes)}`, notes, steps: [] }
     }
     if (meaning?.is === 'source' || (meaning?.is === 'definition' && !isValue(meaning))) {
-      return { text: `do this and keep the result as ${name}:`, notes, steps: this.#carryOut(meaning, node, scope) }
+      return { text: `set ${name} to the result of this:`, notes, steps: this.#carryOut(meaning, node, scope) }
     }
-    // An instruction that begins with a name carries it out, the same as a tag does.
+    // An instruction that begins with a name is read the same as a tag.
     const leading = inBrackets && !meaning ? leadingNames(text, scope) : []
     if (leading.length) {
-      const steps = leading.flatMap((one) => this.#withWords(one, node, scope))
-      return { text: `do this and keep the result as ${name}:`, notes, steps }
+      const steps = this.#runEach(leading, node, scope)
+      return steps
+        ? { text: `set ${name} to the result of this:`, notes, steps }
+        : this.#sentence(`set ${name} to the result of this: `, leading, text, node, scope)
     }
     const opening = inBrackets && !meaning ? `set ${name} to the result of this: ` : `set ${name} to `
     const words = this.#wording.phrase(inBrackets && meaning ? `<${text}>` : text, node, scope, notes)
@@ -330,17 +366,28 @@ function checkStatement(node: Node): void {
   throw new LlmtmlError(node, `'${proposed[0]}' is only proposed in the language, so it has no translation yet`)
 }
 
-/** The name that a text begins with, its meaning, the words after it and what ends the step. */
-type Leading = { meaning: Source | Definition; name: string; words: string; ending: string }
+const isBare = (words: string): boolean => /^[ .,:;!?]*$/.test(words)
+
+/** What a name means goes in the same line when it is one instruction, and under the line when it has more. */
+function clause(name: string, steps: Step[]): Step {
+  const [only] = steps
+  const isLong = steps.length > 1 || only.isCondition || only.steps.length || only.text.endsWith(':')
+  return isLong
+    ? { text: `${name} means this:`, notes: [], steps }
+    : { text: `${name} means: ${only.text}`, notes: only.notes, steps: [] }
+}
+
+/** The name that a text begins with, its meaning and the words after it. */
+type Leading = { meaning: Source | Definition; name: string; words: string }
 
 /** `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the whole
- * line begins with one, so the step says which of its words the steps under it explain. */
+ * line begins with one. */
 function leadingNames(head: string, scope: Scope): Leading[] {
   const parts = head.split(AND)
   const each = parts.map((part) => leadingName(part, scope)).filter((one) => one !== undefined)
   if (each.length === parts.length) return each
   const first = leadingName(head, scope)
-  return first ? [{ ...first, ending: `, where ${first.name.replaceAll('_', ' ')} means this:` }] : []
+  return first ? [first] : []
 }
 
 /** The longest name that a text begins with, when it is something to carry out. A name ends where its letters end. */
@@ -349,5 +396,5 @@ function leadingName(text: string, scope: Scope): Leading | undefined {
   const name = names.find((one) => scope.find(one)) ?? ''
   const meaning = scope.find(name)
   const isAction = meaning?.is === 'definition' && !isValue(meaning) && !isConcept(meaning)
-  return meaning?.is === 'source' || isAction ? { meaning, name, words: text.slice(name.length), ending: ':' } : undefined
+  return meaning?.is === 'source' || isAction ? { meaning, name, words: text.slice(name.length) } : undefined
 }

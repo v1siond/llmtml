@@ -6,7 +6,7 @@ const INDENT = ' '.repeat(4)
 export type Line = { text: string; items: string[]; place?: string }
 
 /** With `asWritten` the text keeps a small letter at the beginning. */
-export type Step = { text: string; notes: Line[]; steps: Step[]; isCondition?: boolean; asWritten?: boolean }
+export type Step = { text: string; notes: Line[]; steps: Step[]; isCondition?: boolean; asWritten?: boolean; explains?: boolean }
 
 /** One line is written as a paragraph with its list under it, and several lines as a list. */
 export function text(lines: Line[]): string {
