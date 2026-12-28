@@ -4,7 +4,7 @@ import type { Line, Step } from './markdown.ts'
 import { defined } from './names.ts'
 import type { Names } from './names.ts'
 import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
-import type { Entry, Meaning, Node, Source } from './nodes.ts'
+import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
   assignment, contentLines, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition, statements,
   title,
@@ -45,9 +45,16 @@ export class Translator {
       const scope = others.enter(one, this.#names.ownOf(source.path))
       const text = hasStatements(one)
         ? markdown.steps(this.#steps(one.entries, scope))
-        : markdown.text(this.#textLines(linesOfText(one.entries), scope, isValue(one)))
+        : markdown.text(this.#definitionLines(one, scope))
       return [`## ${one.name}`, text]
     })
+  }
+
+  /** A value of one line can be a command or a path, so only a name in brackets counts in it. */
+  #definitionLines(one: Definition, scope: Scope): Line[] {
+    const [first, ...others] = linesOfText(one.entries)
+    const isText = isValue(one) && !listItems(one).length
+    return [...this.#textLines([first], scope, isText), ...this.#textLines(others, scope)]
   }
 
   /** Each line with its names replaced, followed by its notes. */
@@ -251,12 +258,11 @@ export class Translator {
     const found = scope.find(text)
     const meaning = inBrackets || !scope.isOwn(found) ? found : undefined
     const written = /^\[(.*)\]$/s.exec(value)?.[1].split(',').map(trim).filter(Boolean)
-    const copied = meaning?.is === 'definition' ? listItems(meaning) : []
-    const items = copied.length ? copied : written
-    if (items?.length) {
-      const words = items.map((item) => this.#wording.phrase(item, node, scope, notes)).join(', ')
-      return { text: `make a list named ${name} with: ${words}`, notes, steps: [] }
-    }
+    // A copied list is read with the names of its own file.
+    const items = meaning?.is === 'definition' && listItems(meaning).length
+      ? this.#wording.value(meaning, node, scope, notes)
+      : written?.map((item) => this.#wording.phrase(item, node, scope, notes, { ends: false }))
+    if (items?.length) return { text: `make a list named ${name} with: ${items.join(', ')}`, notes, steps: [] }
     if (items) return { text: `make an empty list named ${name}`, notes, steps: [] }
     if (meaning?.is === 'source' || (meaning?.is === 'definition' && !isValue(meaning))) {
       return { text: `do this and keep the result as ${name}:`, notes, steps: this.#carryOut(meaning, node, scope) }

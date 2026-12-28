@@ -71,18 +71,10 @@ export class Wording {
   meaning(meaning: Meaning, node: Node, scope: Scope, notes: Line[], ends: boolean): string {
     if (meaning.is === 'source') return `the process ${title(meaning)} (${outputPath(meaning.path)})`
     if (meaning.is !== 'definition') return place(meaning)
-    if (scope.isInside(meaning)) throw new LlmtmlError(node, `the definition of ${meaning.name} uses itself`)
-    if (hasStatements(meaning)) {
-      throw new LlmtmlError(
-        node, `${meaning.name} holds statements, so it is used only in a tag that holds nothing but names and a condition`)
-    }
+    if (isValue(meaning)) return this.value(meaning, node, scope, notes).join(', ')
+    checkUsable(meaning, node, scope)
     const inner = scope.enter(meaning, this.#ownOf(meaning.node.path))
     const [first, ...others] = linesOfText(meaning.entries)
-    if (isValue(meaning)) {
-      const value = this.phrase(listItems(meaning).join(', ') || first.text, first.node, inner, notes, { value: true })
-      this.#noteKind(meaning.kind, value, scope, notes)
-      return value
-    }
     if (ends && !others.length && !first.items.length) return this.phrase(first.text, first.node, inner, notes)
     const [sentence, rest] = firstSentence(first.text)
     // The list goes to a note, so the colon that opened it goes too.
@@ -90,6 +82,23 @@ export class Wording {
     const words = this.phrase(opening, first.node, inner, notes, { ends: false })
     if (!isNoted(notes, meaning)) this.#noteRest(meaning, [{ ...first, text: rest }, ...others], inner, notes)
     return words
+  }
+
+  /** What a value holds: its items, or its text as the only one. Everything else written with it goes to the notes. */
+  value(one: Definition, node: Node, scope: Scope, notes: Line[]): string[] {
+    checkUsable(one, node, scope)
+    const inner = scope.enter(one, this.#ownOf(one.node.path))
+    const [first, ...others] = linesOfText(one.entries)
+    const items = listItems(one)
+    const parts = items.length
+      ? items.map((item) => this.phrase(item, first.node, inner, notes, { ends: false }))
+      : [this.phrase(first.text, first.node, inner, notes, { value: true })]
+    // What the first line has besides the value: the text over a list, or the list under a placeholder.
+    const over = items.length && first.items.length ? first.text.replace(/:+$/, '') : ''
+    const beside = { ...first, text: over, items: items.length ? [] : first.items }
+    if (!isNoted(notes, one)) this.#noteRest(one, [beside, ...others], inner, notes)
+    this.#noteKind(one.kind, parts.join(', '), scope, notes)
+    return parts
   }
 
   #noteRest(meaning: Definition, lines: Entry[], inner: Scope, notes: Line[]): void {
@@ -187,6 +196,13 @@ function inPath(match: Match, scope: Scope): boolean {
 function apart(match: Match, words: string): string {
   const isJoinedBefore = !match.determiner && /[\p{L}\p{N}_\/\-]$/u.test(match.before)
   return isJoinedBefore || /^[\p{L}\p{N}_\/\-]/u.test(match.after) ? `(${words})` : words
+}
+
+function checkUsable(one: Definition, node: Node, scope: Scope): void {
+  if (scope.isInside(one)) throw new LlmtmlError(node, `the definition of ${one.name} uses itself`)
+  if (!hasStatements(one)) return
+  throw new LlmtmlError(
+    node, `${one.name} holds statements, so it is used only in a tag that holds nothing but names and a condition`)
 }
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))

@@ -244,10 +244,10 @@ export const isValue = (one: Definition): boolean => one.entries[0].node.type ==
 
 export const isPlaceholder = (one: Definition): boolean => /^\{[^{}]*\}$/.test(one.entries[0].text)
 
-/** The items of a value that is a list, however the list is written. */
+/** The items of a value that is a list, however the list is written. A placeholder is never a list. */
 export function listItems(one: Definition): string[] {
   const first = one.entries[0]
-  if (!isValue(one)) return []
+  if (!isValue(one) || isPlaceholder(one)) return []
   if (first.items.length) return first.items
   const items = first.text.replace(/^\[+/, '').replace(/\]+$/, '').split(',').map(trim)
   const isList = !first.text.includes('`') && (items.length > 1 || first.text.startsWith('['))
