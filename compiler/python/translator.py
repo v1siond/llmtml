@@ -9,9 +9,8 @@ import markdown
 from markdown import Line, Step, ended
 from names import Names, defined
 from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source, Variable, any_case, content, keyword
-from reader import (assignment, check_name, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
-                    only_defines, split_condition, statements, title,
-                    without_stop)
+from reader import (assignment, check_name, content_lines, content_of, has_statements, is_process, is_value, lines_of_text,
+                    list_items, only_defines, split_condition, statements, title, without_stop)
 from scope import Scope
 from wording import Wording, begins_with_value, is_concept, known
 
@@ -82,6 +81,8 @@ class Translator:
             return self._steps_section(nodes[0].children, scope)
         if kind in ("rule", "exception") and is_process(source):
             raise LlmtmlError(nodes[0], f"<{nodes[0].text}> belongs to a rule, and a process writes its rules under <Process Rules>")
+        if kind == "exception" and not content_of(source, "rule"):
+            raise LlmtmlError(nodes[0], f"<{nodes[0].text}> belongs to a rule, and this file has no <rule>")
         return self._content(kind, nodes[0], scope)
 
     def _content(self, kind: str, node: Node, scope: Scope) -> List[str]:
@@ -323,9 +324,9 @@ def leading_names(head: str, scope: Scope) -> List[Tuple[Meaning, str, str, str]
 
 
 def leading_name(text: str, scope: Scope) -> Optional[Tuple[Meaning, str, str]]:
-    """The longest name that a text begins with. A name ends where its letters end."""
-    for end in reversed([found.start() for found in NAME_END.finditer(text)]):
-        meaning = scope.find(text[:end])
-        if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
-            return meaning, text[:end], text[end:]
-    return None
+    """The longest name that a text begins with, when it is something to carry out. A name ends where its letters end."""
+    ends = reversed([found.start() for found in NAME_END.finditer(text)])
+    end = next((end for end in ends if scope.find(text[:end])), 0)
+    meaning = scope.find(text[:end])
+    is_action = isinstance(meaning, Definition) and not is_value(meaning) and not is_concept(meaning)
+    return (meaning, text[:end], text[end:]) if isinstance(meaning, Source) or is_action else None
