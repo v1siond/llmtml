@@ -18,12 +18,13 @@ class Line:
 
 @dataclass
 class Step:
-    """With `as_written` the text keeps a small letter at the beginning."""
+    """With `as_written` the text keeps a small letter at the beginning. With `explains` it says what its names mean."""
     text: str
     notes: List[Line] = field(default_factory=list)
     steps: List["Step"] = field(default_factory=list)
     is_condition: bool = False
     as_written: bool = False
+    explains: bool = False
 
 
 def text(lines: List[Line]) -> str:
