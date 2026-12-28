@@ -148,6 +148,12 @@ def definition(node: Node) -> Definition:
     return Definition(name, node, entries(node))
 
 
+NOT_CONTINUED = {
+    "set": "nothing can be written under a line that sets a value",
+    "tag": "an instruction written out as text begins with a dash, and a line that continues it goes further in",
+}
+
+
 def entries(node: Node) -> List[Entry]:
     """The lines written under a tag. A line with no dash continues the line above it, and [ ] holds a list."""
     found: List[Entry] = []
@@ -156,6 +162,8 @@ def entries(node: Node) -> List[Entry]:
         if child.type != "plain":
             found.append(entry(child))
             continue
+        if found and found[-1].node.type in NOT_CONTINUED:
+            raise LlmtmlError(child, NOT_CONTINUED[found[-1].node.type])
         block = [one for one in child.children if one.type != "plain"]
         if block and (found or child.text == "["):
             raise LlmtmlError(block[0], "only plain lines can be written in a list or under a line that continues another one")
@@ -257,9 +265,15 @@ def list_items(one: Definition) -> List[str]:
 
 
 def has_statements(one: Definition) -> bool:
-    """Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit
-    inside a sentence, so such a definition is only carried out."""
-    return any(e.node.type in ("tag", "set") or (e.children and split_condition(e.text)[1]) for e in one.entries)
+    """Says whether it holds statements of its own: a tag, a value, or a condition with a block under it, also when they
+    are under one of its lines. They don't fit inside a sentence, so such a definition is only carried out."""
+    return any(is_statement(line) for line in one.entries)
+
+
+def is_statement(line: Entry) -> bool:
+    if line.node.type in ("tag", "set") or not line.children:
+        return line.node.type in ("tag", "set")
+    return bool(split_condition(line.text)[1]) or any(is_statement(under) for under in statements(line.children))
 
 
 # files

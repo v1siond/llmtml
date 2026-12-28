@@ -136,7 +136,7 @@ class Wording:
         no = "not " if found and found.group(1) else ""
         if isinstance(meaning, Variable) and not truth:
             return f"{meaning.name} is {no}true"
-        if not isinstance(meaning, Definition) or is_value(meaning):
+        if not isinstance(meaning, Definition) or scope.is_own(meaning) or is_value(meaning):
             return None
         if truth and not TRUTH.match(meaning.entries[0].text):
             return None
@@ -165,8 +165,7 @@ def is_plain_word(meaning: Meaning, written: str, scope: Scope) -> bool:
     process may use its own name as an ordinary word."""
     if isinstance(meaning, Variable):
         return True
-    is_own = bool(scope.inside) and is_same(scope.inside[0], meaning)
-    return is_own or (isinstance(meaning, Definition) and is_placeholder(meaning) and "_" not in written)
+    return scope.is_own(meaning) or (isinstance(meaning, Definition) and is_placeholder(meaning) and "_" not in written)
 
 
 def in_path(match, scope: Scope) -> bool:

@@ -111,14 +111,15 @@ class Names:
             following += {written_in(one) for one in meanings} - reached
         others = sorted(reached - {process.path, program.path})
         sources = [*map(self.folder.source, others), program]
-        return {name: one for source in sources for name, one in assigned(source.nodes).items()}
+        return assigned_in(sources)
 
-    def all_definitions(self) -> Dict[str, Meaning]:
-        """Every definition of the files that only define names, for a text that names what its program loads."""
+    def all(self) -> Dict[str, Meaning]:
+        """Every value of the folder and every definition of the files that only define names, for a text that names what
+        its program loads or sets."""
         names: Dict[str, Meaning] = {}
         for source in self.folder.sources:
             names = merge(names, defined(source)) if only_defines(source) else names
-        return names
+        return {**assigned_in(self.folder.sources), **names}
 
 
 def defined(source: Source) -> Dict[str, Meaning]:
@@ -128,6 +129,10 @@ def defined(source: Source) -> Dict[str, Meaning]:
 
 def written_in(meaning: Meaning) -> str:
     return meaning.path if isinstance(meaning, Source) else meaning.node.path
+
+
+def assigned_in(sources: List[Source]) -> Dict[str, Meaning]:
+    return {name: one for source in sources for name, one in assigned(source.nodes).items()}
 
 
 def assigned(nodes: List[Node]) -> Dict[str, Meaning]:

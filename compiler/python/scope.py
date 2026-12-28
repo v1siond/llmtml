@@ -24,11 +24,13 @@ class Scope:
         return Scope(dict(names), self, (meaning, *self.inside))
 
     def leave(self, inner: "Scope") -> None:
-        """Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
-        A name that the file has itself keeps its meaning."""
-        self.variables.update({name: one for name, one in inner.variables.items() if name not in self.names})
+        """Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay."""
+        self.variables.update(inner.variables)
 
     def load(self, names: Dict[str, Meaning], brought: Dict[str, Meaning]) -> None:
+        """The names of a load statement hold from its line on, also when the name had a value before."""
+        for name in names:
+            self.variables.pop(name, None)
         self.names.update(names)
         merged = merge(self.brought, brought)
         self.brought.update(merged)
@@ -48,6 +50,10 @@ class Scope:
         if self.only_as_written:
             return []
         return [*self.names, *self.brought, *self.variables, *(self.outer._all_names() if self.outer else [])]
+
+    def is_own(self, meaning: Optional[Meaning]) -> bool:
+        """Says whether a text uses the name it is the meaning of, which is then an ordinary word."""
+        return meaning is not None and any(is_same(one, meaning) for one in self.inside[:1])
 
     def is_inside(self, meaning: Meaning) -> bool:
         return any(is_same(one, meaning) for one in self.inside)

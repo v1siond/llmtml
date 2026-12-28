@@ -38,7 +38,7 @@ class Translator:
     def _definitions(self, source: Source) -> List[str]:
         """The text of a definition may name what its program loads, so a name the file lacks is looked up in the
         others."""
-        others = Scope(self._names.all_definitions(), only_as_written=True)
+        others = Scope(self._names.all(), only_as_written=True)
         blocks: List[str] = []
         for one in source.definitions:
             scope = others.enter(one, self._names.own[source.path])
@@ -123,6 +123,8 @@ class Translator:
             return [self._assignment(node, scope)]
         check_statement(node)
         head, condition = split_condition(line.text if otherwise is None else otherwise)
+        if not head:
+            check_no_list(line)
         notes: List[Line] = []
         words = [f"if {self._wording.condition(condition, node, scope, notes)}"] if condition else []
         opening = ", ".join([*(["otherwise"] if otherwise is not None else []), *words])
@@ -143,7 +145,9 @@ class Translator:
             return [self._add_to(add.group(1), add.group(2), node, scope)]
         parts = AND.split(head)
         meanings = [scope.find(part) for part in parts]
-        if all(meaning and not isinstance(meaning, Variable) for meaning in meanings):
+        is_word = [isinstance(one, Variable) or (not is_tag and scope.is_own(one)) for one in meanings]
+        if all(meanings) and not any(is_word):
+            check_no_list(line)
             found = [known(part, node, scope) for part in parts]
             return [step for meaning in found for step in self._carry_out(meaning, node, scope)]
         if is_tag and all(re.fullmatch(r"[\w-]+", part) for part in parts):
@@ -230,7 +234,8 @@ class Translator:
         notes: List[Line] = []
         in_brackets = re.fullmatch(r"<(.*)>", value)
         text = (in_brackets.group(1) if in_brackets else value).strip(" ")
-        meaning = scope.find(text)
+        found = scope.find(text)
+        meaning = found if in_brackets or not scope.is_own(found) else None
         written = re.fullmatch(r"\[(.*)\]", value)
         items = list_items(meaning) if isinstance(meaning, Definition) else []
         items = items or ([item.strip(" ") for item in written.group(1).split(",") if item.strip(" ")] if written else [])
@@ -250,6 +255,12 @@ def check_outside_process(source: Source, nodes: List[Node]) -> None:
     for node in nodes if is_process(source) else []:
         if keyword(node) not in ("define", "load"):
             raise LlmtmlError(node, "in a process file every statement is written under <process>")
+
+
+def check_no_list(line: Entry) -> None:
+    """Names that are carried out and a condition have no place for a list, so it would be lost."""
+    if line.items:
+        raise LlmtmlError(line.node, "a list goes with an instruction in words, and this line has none")
 
 
 def check_statement(node: Node) -> None:
