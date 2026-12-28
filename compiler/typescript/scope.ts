@@ -19,9 +19,11 @@ export class Scope {
     this.inside = inside
   }
 
-  /** The scope of a text that is written in another place and used here. */
+  /** The scope of a text that is written in another place and used here. The values set so far hold in it too. */
   enter(meaning: Meaning, names: NameTable): Scope {
-    return new Scope(new Map(names), this, [meaning, ...this.inside])
+    const inner = new Scope(new Map(names), this, [meaning, ...this.inside])
+    inner.variables = new Map(this.variables)
+    return inner
   }
 
   /** Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. */
@@ -31,10 +33,8 @@ export class Scope {
 
   /** The names of a load statement hold from its line on, also when the name had a value before. */
   load(names: NameTable, brought: NameTable): void {
-    for (const [name, meaning] of names) {
-      this.variables.delete(name)
-      this.names.set(name, meaning)
-    }
+    for (const name of [...names.keys(), ...brought.keys()]) this.variables.delete(name)
+    names.forEach((meaning, name) => this.names.set(name, meaning))
     merge(this.brought, brought).forEach((meaning, name) => this.brought.set(name, meaning))
   }
 
@@ -88,5 +88,5 @@ export const isSame = (one: Meaning, other: Meaning): boolean => place(one) === 
 export function place(meaning: Meaning): string {
   if (meaning.is === 'definition') return `${meaning.node.path}:${meaning.node.line}`
   if (meaning.is === 'source') return meaning.path
-  return meaning.is === 'variable' ? `the variable ${meaning.name}` : meaning.places.join(', ')
+  return meaning.is === 'variable' ? `the variable ${key(meaning.name)}` : meaning.places.join(', ')
 }

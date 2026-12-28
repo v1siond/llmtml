@@ -71,6 +71,9 @@ export class Translator {
   #section(nodes: Node[], source: Source, scope: Scope): string[] {
     const kind = content(nodes[0])
     if (kind === 'process') return this.#stepsSection(nodes[0].children, scope)
+    if (['rule', 'exception'].includes(kind ?? '') && isProcess(source)) {
+      throw new LlmtmlError(nodes[0], `<${nodes[0].text}> belongs to a rule, and a process writes its rules under <Process Rules>`)
+    }
     if (kind) return this.#content(kind, nodes[0], scope)
     checkOutsideProcess(source, nodes)
     return this.#stepsSection(nodes, scope)
@@ -116,8 +119,7 @@ export class Translator {
       const other = ['plain', 'set'].includes(line.node.type) ? null : ELSE.exec(line.text)
       if (other && !afterIf) throw new LlmtmlError(line.node, 'else has no if above it')
       const found = this.#statement(line, other?.[1], scope)
-      const last = found.at(-1)
-      afterIf = last?.isCondition === true && last.text !== 'otherwise'
+      afterIf = !['plain', 'set'].includes(line.node.type) && splitCondition(other?.[1] ?? line.text)[1] !== ''
       steps.push(...found)
     }
     return steps
@@ -138,6 +140,8 @@ export class Translator {
       throw new LlmtmlError(node, 'nothing is carried out here, write the instruction before if or under the tag')
     }
     if (opening) return [{ text: opening, notes, steps: [...steps, ...block], isCondition: true }]
+    // An action can end in a condition of its own, and that one doesn't decide about the block.
+    if (steps[steps.length - 1].isCondition) return [...steps, ...block]
     steps[steps.length - 1].steps.push(...block)
     return steps
   }
