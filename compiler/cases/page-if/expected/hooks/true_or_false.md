@@ -12,3 +12,4 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 6. If this is (a guest who pays and comes often) or a guest is at the door: bring bread.
 7. If (it is not true that a guest is at the door) and the stove is hot: work.
 8. If (it is not true that (there are ten orders or the cook is alone)) or a guest is at the door: work.
+9. If a guest is at the door: rest.

@@ -259,9 +259,12 @@ defmodule Llmtml.Reader do
   defp split_at([{start, length}], text) do
     condition = binary_part(text, start + length, byte_size(text) - start - length)
 
-    {text |> binary_part(0, start) |> String.trim(" "),
-     condition |> String.trim(" ") |> String.replace(~r/[ ?:]+$/, "")}
+    {text |> binary_part(0, start) |> String.trim(" ") |> String.replace(~r/[ ,]+$/, ""),
+     condition |> String.trim(" ") |> String.replace(~r/[ ?:]+$/, "") |> without_stop()}
   end
+
+  @doc "The text without the mark that ends a sentence. The dots of a path stay."
+  def without_stop(text), do: String.replace(text, ~r/(?<=[\p{L}\p{N}_)"'`>])[.!]+$/u, "")
 
   @doc "The text with everything in quotes or backticks covered, at the same positions."
   def mask_quoted(text), do: Regex.replace(~r/"[^"]*"|`[^`]*`/, text, &String.duplicate(".", byte_size(&1)))

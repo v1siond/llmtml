@@ -223,7 +223,7 @@ defmodule Llmtml.Translator do
   # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
   defp head(head, %{node: node} = entry, scope, names) do
     add = node.type == :tag && Regex.run(~r/^#{@add_to} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)$/u, head)
-    parts = parts(head)
+    parts = head |> Reader.without_stop() |> parts()
     meanings = Enum.map(parts, &Scope.find(scope, &1))
     head_form(add || nil, node.type, parts, meanings, {head, entry, scope, names})
   end
