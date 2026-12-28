@@ -150,13 +150,21 @@ defmodule Llmtml.Wording do
   def meaning(%Source{} = process, _node, _scope, _names, notes, _ends),
     do: {"the process #{Source.title(process)} (#{Source.output_path(process.path)})", notes}
 
-  def meaning(definition, node, scope, names, notes, ends) do
+  def meaning(definition, node, scope, names, notes, ends),
+    do: meaning(Definition.value?(definition), definition, node, scope, names, notes, ends)
+
+  defp meaning(true, definition, node, scope, names, notes, _ends) do
+    {parts, notes} = value(definition, node, scope, names, notes)
+    {Enum.join(parts, ", "), notes}
+  end
+
+  defp meaning(false, definition, node, scope, names, notes, ends) do
     check_usable(definition, node, scope)
     inner = Scope.enter(scope, definition, names.own[definition.node.path])
     definition = %{definition | entries: Reader.lines_of_text(definition.entries)}
     [first | others] = definition.entries
     is_whole = ends and others == [] and first.items == []
-    fitted(form(Definition.value?(definition), is_whole), definition, inner, names, notes)
+    fitted(if(is_whole, do: :whole, else: :first_sentence), definition, inner, names, notes)
   end
 
   defp check_usable(definition, node, scope) do
@@ -169,17 +177,30 @@ defmodule Llmtml.Wording do
     end
   end
 
-  defp form(true, _whole), do: :value
-  defp form(false, true), do: :whole
-  defp form(false, false), do: :first_sentence
-
-  defp fitted(:value, definition, inner, names, notes) do
-    [first | _] = definition.entries
+  @doc "What a value holds: its items, or its text as the only one. Everything else written with it goes to the notes."
+  def value(definition, node, scope, names, notes) do
+    check_usable(definition, node, scope)
+    inner = Scope.enter(scope, definition, names.own[definition.node.path])
+    [first | others] = Reader.lines_of_text(definition.entries)
     items = Definition.list_items(definition)
-    text = if items == [], do: first.text, else: Enum.join(items, ", ")
-    {text, notes} = phrase(text, first.node, inner, names, notes, value: true)
-    {text, note_kind(definition.kind, text, inner.outer, names, notes)}
+    {parts, notes} = parts(items, first, inner, names, notes)
+    kept = Enum.reject([beside(items, first) | others], &(&1.text == "" and &1.items == []))
+    notes = if noted?(notes, definition), do: notes, else: note_lines(kept, definition, inner, names, notes)
+    {parts, note_kind(definition.kind, Enum.join(parts, ", "), scope, names, notes)}
   end
+
+  defp parts([], first, inner, names, notes) do
+    {text, notes} = phrase(first.text, first.node, inner, names, notes, value: true)
+    {[text], notes}
+  end
+
+  defp parts(items, first, inner, names, notes),
+    do: Enum.map_reduce(items, notes, &phrase(&1, first.node, inner, names, &2, ends: false))
+
+  # What the first line has besides the value: the text over a list, or the list under a placeholder.
+  defp beside([], first), do: %{first | text: ""}
+  defp beside(_items, %{items: []} = first), do: %{first | text: ""}
+  defp beside(_items, first), do: %{before_list(first) | items: []}
 
   defp fitted(:whole, %{entries: [entry]}, inner, names, notes), do: phrase(entry.text, entry.node, inner, names, notes)
 
@@ -190,6 +211,8 @@ defmodule Llmtml.Wording do
   end
 
   # The list goes to a note, so the colon that opened it goes too.
+  defp before_list(%{text: text} = entry), do: %{entry | text: String.trim_trailing(text, ":")}
+
   defp before_list(sentence, []), do: sentence
   defp before_list(sentence, _items), do: String.trim_trailing(sentence, ":")
 
@@ -197,7 +220,10 @@ defmodule Llmtml.Wording do
 
   defp note_rest(false, %{entries: [first | others]} = definition, rest, inner, names, notes) do
     lines = if rest == "" and first.items == [], do: others, else: [%{first | text: rest} | others]
+    note_lines(lines, definition, inner, names, notes)
+  end
 
+  defp note_lines(lines, definition, inner, names, notes) do
     Enum.reduce(lines, notes, fn entry, notes ->
       {text, notes} = phrase(entry.text, entry.node, inner, names, notes)
       {items, notes} = items(entry, inner, names, notes)

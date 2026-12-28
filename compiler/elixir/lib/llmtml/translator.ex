@@ -42,8 +42,14 @@ defmodule Llmtml.Translator do
     do:
       definition.entries
       |> Reader.lines_of_text()
-      |> text_lines(scope, names, value: Definition.value?(definition))
+      |> definition_lines(definition, scope, names)
       |> Markdown.text()
+
+  # A value of one line can be a command or a path, so only a name in brackets counts in it.
+  defp definition_lines([first | others], definition, scope, names) do
+    is_text = Definition.value?(definition) and Definition.list_items(definition) == []
+    text_lines([first], scope, names, value: is_text) ++ text_lines(others, scope, names)
+  end
 
   # Each entry with its names replaced, followed by its notes.
   defp text_lines(entries, scope, names, options \\ []) do
@@ -407,14 +413,20 @@ defmodule Llmtml.Translator do
     {[step("do this and keep the result as #{name}:", [], steps)], scope}
   end
 
+  # A copied list is read with the names of its own file.
+  defp set(:list, name, _items, %Definition{} = definition, {node, scope, names}) do
+    {items, notes} = Wording.value(definition, node, scope, names, [])
+    {[list_step(name, items, notes)], scope}
+  end
+
   defp set(form, name, value, _meaning, {_node, scope, _names} = context),
     do: {[set(form, name, value, context)], scope}
 
   defp set(:empty_list, name, _items, _context), do: step("make an empty list named #{name}")
 
   defp set(:list, name, items, {node, scope, names}) do
-    {items, notes} = Enum.map_reduce(items, [], &Wording.phrase(&1, node, scope, names, &2))
-    step("make a list named #{name} with: #{Enum.join(items, ", ")}", notes)
+    {items, notes} = Enum.map_reduce(items, [], &Wording.phrase(&1, node, scope, names, &2, ends: false))
+    list_step(name, items, notes)
   end
 
   defp set(:instruction, name, text, context),
@@ -422,6 +434,10 @@ defmodule Llmtml.Translator do
 
   defp set(:plain, name, text, context), do: set_to("set #{name} to ", text, context)
   defp set(:name, name, text, context), do: set_to("set #{name} to ", "<#{text}>", context)
+
+  defp list_step(name, items, notes) do
+    step("make a list named #{name} with: #{Enum.join(items, ", ")}", notes)
+  end
 
   defp set_to(opening, text, {node, scope, names}) do
     {text, notes} = Wording.phrase(text, node, scope, names, [])

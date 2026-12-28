@@ -54,3 +54,22 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 28. If it is late:
     1. If they are dirty: wash the plates.
     2. Count the plates.
+29. Pay the ten coins.
+    - Note: only for a person who prepares orders
+30. Ten coins.
+    - Note: only for a person who prepares orders
+31. Set price to ten coins.
+    - Note: only for a person who prepares orders
+32. Offer a green leaf, mint.
+    - Note: what the garden has today
+    - Note: pick them early
+33. Make a list named mine with: a green leaf, mint.
+    - Note: what the garden has today
+    - Note: pick them early
+34. Open on {day}.
+    - Note: this list goes with it:
+        - monday
+        - tuesday
+    - Note: the day the kitchen opens
+35. Buy a green leaf, brie.
+36. Make a list named bought with: a green leaf, brie.
