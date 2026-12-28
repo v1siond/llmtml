@@ -1,0 +1,14 @@
+<define reject>
+  - send it back
+<define warn>
+  - tell the cook
+<define close_shop>
+  - lock the door
+  - turn off the lights
+<load check_stock from processes>
+first = <reject the order>
+second = <warn and close_shop>
+third = <check_stock for the bar>
+fourth = <warn>
+fifth = <count the plates>
+sixth = <warn if the guest waits, or sit down>

@@ -29,6 +29,15 @@ sweep the floor
 - lock the door
 - turn off the lights
 
+## close
+
+close the door
+
+## visit
+
+1. A walk through the rooms.
+2. If it rains: take a coat.
+
 ## regular
 
 a guest who pays and comes often
@@ -64,6 +73,13 @@ mint, sage,
 ## greet
 
 say hello. Then smile
+
+## stack
+
+stack these:
+
+- the plates
+- the cups
 
 ## port
 

@@ -10,3 +10,5 @@
 - open the door if not waiting
 - bring bread if the guest is a regular
 - bring bread if this is a regular or waiting
+- work if not waiting and the stove is hot
+- work if not busy or waiting

@@ -1,8 +1,9 @@
 <load tool, duty from shared/words.md>
-<load tool pan, tool brush, duty sweep, duty close_shop, duty greet from shared/words.md>
+<load tool pan, tool brush, duty sweep, duty close_shop, duty greet, duty stack from shared/words.md>
 - take the pan, the pan again and <brush>
 <sweep>
 <close_shop>
 <close_shop before the storm>
 - rest if the pan is hot
 <greet>
+<stack>

@@ -6,6 +6,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 
 | Page | Rule | Case |
 |---|---|---|
+| `reading.md` | A line with `#` and a path names the file of the next lines | nothing to write, for us it is a comment |
 | `reading.md` | The lines are carried out in order | `page-reading/hooks/order` |
 | `reading.md` | A definition carries out nothing until a line uses it | `page-reading/hooks/only_where_used` |
 | `reading.md` | A loaded name means its definition in a tag, a dash line and a condition | `page-reading/hooks/loaded_name` |
@@ -20,6 +21,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `basic_concepts.md` | A comment is never carried out | `page-basic-concepts/hooks/comments` |
 | `basic_concepts.md` | A block ends at the first line that isn't deeper than its tag | `page-tags/hooks/blocks` |
 | `tags.md` | A tag can hold content or a block | `page-tags/processes/check_stock` |
+| `tags.md` | The lines of a tag that holds content begin with a dash | `errors-in-lines/no_dash` |
 | `tags.md` | A name in brackets inside a tag is replaced | `page-tags/hooks/names_inside` |
 | `tags.md` | An action and its condition fit in one tag | `page-actions/hooks/forms_with_condition` |
 | `tags.md` | `<` and `>` with a space on both sides compare | `page-tags/hooks/comparisons` |
@@ -30,6 +32,8 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `names.md` | A name from outside the program stays as it is written | `page-names/hooks/names_from_outside` |
 | `names.md` | A name is declared above the first line that uses it | `page-errors/hooks/above_first_use` |
 | `keywords.md` | A name can't begin with a keyword | `page-errors-in-names/hooks/keyword_as_name` |
+| `keywords.md` | A variable can't begin with a keyword either | `page-errors/hooks/keyword_as_value` |
+| `keywords.md` | A loaded name can't get a new name that begins with a keyword | `errors-in-loads/as_keyword` |
 | `keywords.md` | `as`, `from`, `rule` and `exception` are reserved only where they belong | `page-keywords/hooks/only_in_their_construct` |
 | `declarations.md` | There are four kinds of declaration | `page-declarations/hooks/four_kinds` |
 | `declarations.md` | A definition and a loaded name hold to the end of the file, also from inside a block | `page-declarations/hooks/to_the_end_of_the_file` |
@@ -57,9 +61,11 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `variables.md` | A variable holds a value | `page-variables/hooks/three_forms` |
 | `variables.md` | A variable holds the result of an instruction | `page-variables/hooks/three_forms` |
 | `variables.md` | A variable holds the result of a named action | `page-variables/hooks/three_forms` |
+| `variables.md` | An instruction that begins with a name carries it out, with its other words and with more names | `page-variables/hooks/an_action_with_words` |
 | `variables.md` | An `if` inside a value belongs to the instruction | `page-variables/hooks/attempts` |
 | `variables.md` | A variable ends with the program | nothing to write |
 | `values.md` | A value is a text, a number, true or false, a list or an instruction | `page-values/hooks/five_kinds` |
+| `values.md` | The meaning of a name that is true or false is a truth value | `page-values/hooks/meanings` |
 | `values.md` | The operators stay as they are written | `page-values/hooks/operators` |
 | `values.md` | The agent answers a question | `page-values/hooks/operators` |
 | `lists.md` | A variable can hold a list | `page-lists/hooks/toppings` |
@@ -72,10 +78,12 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `if.md` | A dash line can have a condition | `page-if/hooks/forms` |
 | `if.md` | `else if` and `else` follow an `if` | `page-if/hooks/else` |
 | `if.md` | A condition is a comparison, a question or a name that is true or false | `page-if/hooks/true_or_false` |
+| `if.md` | `not` belongs to its own part of the condition | `page-if/hooks/true_or_false` |
 | `if.md` | A condition goes to the end of its line | `page-if/hooks/to_the_end_of_the_line` |
 | `processes.md` | A process has a name, a description, rules, loads and statements | `page-processes/shared/processes/check_stock` |
 | `processes.md` | A process is found by its Process Name | `page-processes/hooks/run` |
 | `processes.md` | The program goes on after the tag of the process | `page-processes/hooks/run` |
+| `processes.md` | A statement of the process can end the program | nothing to write, the text of the statement says it |
 | `programs.md` | A program has a name, a description, loads and statements | `page-programs/hooks/check_order` |
 | `rules.md` | A rule has a name, a description and instructions | `page-rules/rules/clean_hands` |
 | `rules.md` | The instructions of a rule hold at the same time, so they have no numbers | `page-rules/rules/clean_hands` |

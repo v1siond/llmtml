@@ -1,3 +1,4 @@
+as_keyword.llmtml:1: 'start shift' begins with a keyword of the language, so it can't be a name
 file.llmtml:1: shared/none.md is not in the source folder
 folder.llmtml:1: nowhere/processes is not in the source folder
 kind.llmtml:1: pen was never loaded or defined above this line

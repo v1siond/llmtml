@@ -9,7 +9,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 2. Close shop before noon:
     1. Lock the door.
     2. Turn off the lights.
-3. Sweep and call the cook:
+3. Sweep and call the cook, where sweep means this:
     1. Sweep the floor.
 4. If it is late: sweep these rooms:
     1. Sweep the floor.
@@ -28,3 +28,13 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 16. Rest. The scrub --hard is new.
 17. If you need a flat pot or ((a guest who pays and comes often) waits or the cook is alone) or a table for (a guest who pays and comes often): wave.
 18. Make a list named both with: one, two.
+19. Close shop at ten:
+    1. Lock the door.
+    2. Turn off the lights.
+20. Sweep.md for the day.
+21. Sweep/notes.md for the day.
+22. Sweep the hall:
+    1. Sweep the floor.
+23. Do this and keep the result as tour:
+    1. A walk through the rooms.
+    2. If it rains: take a coat.

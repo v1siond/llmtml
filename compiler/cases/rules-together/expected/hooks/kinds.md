@@ -20,3 +20,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     - Note: a flat pot is a thing that helps. Clean it with a towel and a sponge after use.
 7. Say hello. Then smile.
     - Note: greet is a job with a name and a day
+8. Stack these:
+    - the plates
+    - the cups
+    - Note: stack is a job with a name and a day

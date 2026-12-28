@@ -1,0 +1,9 @@
+<define late>
+  - true when it is after ten.
+<define cook>
+  - A person who prepares orders. Ask in the kitchen.
+closing = late
+again = <late>
+helper = cook
+<if closing>
+  - lock the door

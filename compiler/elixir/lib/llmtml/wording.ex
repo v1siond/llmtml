@@ -283,7 +283,7 @@ defmodule Llmtml.Wording do
   def note_kind(%{kind: kind} = definition, text, scope, names, notes) do
     place = "#{Scope.place(definition)} is #{Scope.place(kind)}"
     inner = %{Scope.enter(scope, kind, names.own[kind.node.path]) | in_condition: false}
-    if Enum.any?(notes, &(&1.place == place)), do: notes, else: add_kind(kind, text, place, inner, names, notes)
+    if Enum.any?(notes, &(&1[:place] == place)), do: notes, else: add_kind(kind, text, place, inner, names, notes)
   end
 
   defp add_kind(kind, text, place, inner, names, notes) do
@@ -293,7 +293,7 @@ defmodule Llmtml.Wording do
     notes ++ [%{text: "Note: #{text} is #{Enum.join(texts, " ")}", items: Enum.concat(items), place: place}]
   end
 
-  defp noted?(notes, definition), do: Enum.any?(notes, &(&1.place == Scope.place(definition)))
+  defp noted?(notes, definition), do: Enum.any?(notes, &(&1[:place] == Scope.place(definition)))
 
   @doc "The items of the list under a line, with their names replaced."
   def items(entry, scope, names, notes),
@@ -313,7 +313,8 @@ defmodule Llmtml.Wording do
       |> Enum.with_index()
       |> Enum.map_reduce({notes, :other, 0}, fn {part, index}, {notes, before, position} ->
         written = binary_part(text, position, byte_size(part))
-        {words, notes, before} = side(rem(index, 2), written, before, node, scope, names, notes)
+        place = %{leans: before == :ends_with_name, goes_on: index < length(parts) - 1}
+        {words, notes, before} = side(rem(index, 2), written, before, place, node, scope, names, notes)
         {words, {notes, before, position + byte_size(part)}}
       end)
 
@@ -326,12 +327,12 @@ defmodule Llmtml.Wording do
 
   defp check_single_word(nil, _node, _scope), do: :ok
 
-  defp side(1, operator, before, _node, _scope, _names, notes), do: {operator, notes, before}
+  defp side(1, operator, before, _place, _node, _scope, _names, notes), do: {operator, notes, before}
 
   # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
   # meaning is one that can be true.
-  defp side(0, part, before, node, scope, names, notes) do
-    case stated(part, before == :ends_with_name, node, scope, names, notes) do
+  defp side(0, part, before, place, node, scope, names, notes) do
+    case stated(part, place, node, scope, names, notes) do
       nil -> worded(part, node, scope, names, notes)
       {words, notes} -> {words, notes, before}
     end
@@ -342,15 +343,16 @@ defmodule Llmtml.Wording do
     {words, notes, if(ends_with_name?(part, scope), do: :ends_with_name, else: :other)}
   end
 
-  defp stated(part, leans, node, scope, names, notes) do
+  defp stated(part, place, node, scope, names, notes) do
     truth = Regex.run(~r/^ *#{@this_is} +(#{@not_word} +)?#{@a} +(\p{L}[\p{L}\p{N}_ -]*)$/u, part)
     bare = Regex.run(~r/^ *(#{@not_word} +)?<?(\p{L}[\p{L}\p{N}_ -]*?)>? *$/u, part)
     [_, no, name] = truth || bare || [nil, "", ""]
     no = if no == "", do: "", else: "not "
-    stated(Scope.find(scope, name), leans or truth != nil, no, {node, scope, names, notes})
+    stated(Scope.find(scope, name), place.leans or truth != nil, {no, place.goes_on}, {node, scope, names, notes})
   end
 
-  defp stated({:variable, name}, false, no, {_node, _scope, _names, notes}), do: {"#{name} is #{no}true", notes}
+  defp stated({:variable, name}, false, {no, _goes_on}, {_node, _scope, _names, notes}),
+    do: {"#{name} is #{no}true", notes}
 
   defp stated(%Definition{entries: [first | _]} = definition, is_truth, no, {node, scope, names, notes}) do
     if not Scope.own?(scope, definition) and not Definition.value?(definition) and (not is_truth or truth?(first.text)) do
@@ -361,11 +363,11 @@ defmodule Llmtml.Wording do
 
   defp stated(_meaning, _is_truth, _no, _context), do: nil
 
-  defp statement(text, no, scope) do
+  defp statement(text, {no, goes_on}, scope) do
     cond do
       truth?(text) ->
-        if(no == "", do: "", else: "it is not true that ") <>
-          in_brackets(Regex.replace(~r/^#{@true_when} +/, text, ""), scope)
+        said = in_brackets(Regex.replace(~r/^#{@true_when} +/, text, ""), scope)
+        denied(no != "", goes_on, said)
 
       article?(text) ->
         "this is #{no}#{text |> first_letter(&String.downcase/1) |> in_brackets(scope)}"
@@ -374,6 +376,11 @@ defmodule Llmtml.Wording do
         no <> in_brackets(text, scope)
     end
   end
+
+  # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
+  defp denied(false, _goes_on, said), do: said
+  defp denied(true, false, said), do: "it is not true that #{said}"
+  defp denied(true, true, said), do: "(it is not true that #{said})"
 
   defp ends_with_name?(part, scope) do
     words = part |> String.trim(" ") |> String.split(" ")
@@ -389,6 +396,17 @@ defmodule Llmtml.Wording do
     do: raise(Error, {node, "#{name} has more than one meaning here, load it in this file: #{Enum.join(places, ", ")}"})
 
   defp checked(meaning, _name, _node), do: meaning
+
+  @doc "Says whether a definition is a concept that a value can hold: a thing, or something that is true or false."
+  def concept?(%Definition{entries: [first | _]} = definition),
+    do: not Definition.statements?(definition) and (first.text =~ ~r/^#{@a} +/ or truth?(first.text))
+
+  @doc "What a value holds when it is a concept."
+  def concept(definition, node, scope, names) do
+    {text, notes} = meaning(definition, node, scope, names, [], false)
+    text = text |> String.trim_trailing(".") |> first_letter(&String.downcase/1)
+    {if(truth?(text), do: text <> ", and to false when it isn't", else: text), notes}
+  end
 
   defp article?(text), do: text =~ ~r/^(?:#{@article}) +/
   defp truth?(text), do: text =~ ~r/^#{@true_when} +/

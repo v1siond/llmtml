@@ -1,5 +1,7 @@
 hooks/above_first_use.llmtml:1: reject was never loaded or defined above this line
+hooks/else_as_value.llmtml:1: 'else' begins with a keyword of the language, so it can't be a name
 hooks/for_each.llmtml:1: 'for each' is only proposed in the language, so it has no translation yet
+hooks/keyword_as_value.llmtml:1: 'if late' begins with a keyword of the language, so it can't be a name
 hooks/map.llmtml:1: a map is only proposed in the language, so it has no translation yet
 hooks/not_listed.llmtml:2: warn_cook was never loaded or defined above this line
 hooks/repeat.llmtml:1: 'repeat' is only proposed in the language, so it has no translation yet

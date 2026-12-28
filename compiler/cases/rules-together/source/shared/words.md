@@ -13,6 +13,12 @@
 <define close_shop>
   - lock the door
   - turn off the lights
+<define close>
+  - close the door
+<define visit>
+  - a walk through the rooms
+  <if it rains>
+    - take a coat
 <define regular>
   - a guest who pays and comes often
 <define table_of_two>
@@ -31,5 +37,11 @@
   [one,two]
 <define greet>
   - say hello. Then smile
+<define stack>
+  - stack these:
+  [
+    the plates,
+    the cups
+  ]
 <define port>
   8080,9090
