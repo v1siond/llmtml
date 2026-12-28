@@ -71,6 +71,9 @@ module Llmtml
       if %i[rule exception].include?(kind) && source.process?
         raise Error.new(nodes.first, "<#{nodes.first.text}> belongs to a rule, and a process writes its rules under <Process Rules>")
       end
+      if kind == :exception && source.content(:rule).none?
+        raise Error.new(nodes.first, "<#{nodes.first.text}> belongs to a rule, and this file has no <rule>")
+      end
       return content(kind, nodes.first, scope) if kind
 
       check_outside_process(source, nodes)
@@ -200,14 +203,18 @@ module Llmtml
       first ? [[*first, ", where #{first[1].tr("_", " ")} means this:"]] : []
     end
 
-    # The longest name that a text begins with, its meaning and the rest. A name ends where its letters end.
+    # The longest name that a text begins with, its meaning and the rest, when the name is something to carry out.
+    # A name ends where its letters end.
     def leading_name(text, scope)
       ends = text.enum_for(:scan, NAME_END).map { Regexp.last_match.begin(0) }
-      size = ends.reverse.find { |count| carried_out?(scope.find(text[0, count])) }
-      size && [scope.find(text[0, size]), text[0, size], text[size..]]
+      size = ends.reverse.find { |count| scope.find(text[0, count]) }
+      meaning = size && scope.find(text[0, size])
+      [meaning, text[0, size], text[size..]] if carried_out?(meaning)
     end
 
-    def carried_out?(meaning) = meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
+    def carried_out?(meaning)
+      meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value? && !Wording.concept?(meaning))
+    end
 
     # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
     def with_words(meaning, name, words, ending, node, scope)
