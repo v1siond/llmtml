@@ -18,7 +18,7 @@ DETERMINERS = any_case("a|an|the|every|each|any|no|this|that|these|those|another
 ARTICLE = re.compile(rf"(?:{any_case('an?|the')}) +")
 TRUTH = re.compile(rf"{any_case('true (?:when|if)')} +")
 AND_OR = re.compile(rf"(?<![\w-])(?:{any_case('and|or')})(?![\w-])")
-OPERATOR = re.compile(rf"( *, *| +(?:{any_case('and|or')}) +)")
+OPERATOR = re.compile(rf"( *, *(?:(?:{any_case('and|or')}) +)?| +(?:{any_case('and|or')}) +)")
 NOT = any_case("not")
 SINGLE_WORD = re.compile(rf"(?:{NOT} +)?({LETTER}[\w-]*)")
 THIS_IS_A = re.compile(rf" *{any_case('this is')} +({NOT} +)?{any_case('an?')} +({LETTER}[\w -]*)")
@@ -45,7 +45,7 @@ class Wording:
         while match:
             done += text[position:match.start()]
             words = self._replacement(match, node, scope, notes, ends)
-            position = match.end() + repeated_noun(words, match)
+            position = match.end() + repeated_noun(words, match) + extra_stop(words, text[match.end():])
             done += words if words == match.group() else fitted_in(words, match, scope)
             match = pattern.search(text, position)
         return done + text[position:]
@@ -279,6 +279,11 @@ def statement(words: str, no: str, scope: Scope) -> str:
 def ends_with_name(part: str, scope: Scope) -> bool:
     words = part.strip(" ").split(" ")
     return any(isinstance(scope.find(" ".join(words[-count:])), Definition) for count in (1, 2, 3))
+
+
+def extra_stop(words: str, rest: str) -> int:
+    """A path that ends in dots needs no full stop after it, because one more dot would make another path."""
+    return int(words.endswith(".") and bool(re.match(r"\.(?![\w.])", rest)))
 
 
 def after_determiner(determiner: Optional[str], words: str, value: bool) -> str:

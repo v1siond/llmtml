@@ -98,8 +98,9 @@ def small(text: str) -> str:
     return "".join(map(small_letter, text))
 
 
-# A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`.
-FULL_STOP = r"(?<=[^ /\\.])\.+"
+# A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`,
+# and so do two dots, as in `git diff main..`.
+FULL_STOP = r"(?<=[^ /\\.])(?:\.(?!\.)|\.{3,})"
 SENTENCE_END = rf"(?:{FULL_STOP}|[!?])"
 
 

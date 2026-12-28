@@ -161,7 +161,8 @@ class Translator:
         add = ADD_TO.fullmatch(head) if is_tag else None
         if add:
             return [self._add_to(add.group(1), add.group(2), node, scope)]
-        parts = AND.split(without_stop(head))
+        said = without_stop(head)
+        parts = AND.split(said)
         meanings = [scope.find(part) for part in parts]
         is_word = [isinstance(one, Variable) or (not is_tag and scope.is_own(one)) for one in meanings]
         if all(meanings) and not any(is_word):
@@ -172,9 +173,9 @@ class Translator:
             for part in parts:
                 known(part, node, scope)
             raise LlmtmlError(node, f"{head} holds a variable, and a variable can't be carried out")
-        leading = leading_names(head, scope) if is_tag else []
+        leading = leading_names(said, scope) if is_tag else []
         if leading:
-            return self._run_each(leading, node, scope) or [self._sentence("", leading, head, node, scope)]
+            return self._run_each(leading, node, scope) or [self._sentence("", leading, said, node, scope)]
         notes: List[Line] = []
         text = self._wording.phrase(head, node, scope, notes)
         items = [Line(item) for item in self._wording.items(line, scope, notes)]
@@ -188,11 +189,10 @@ class Translator:
         steps: List[Step] = []
         for meaning, _, words in leading:
             notes: List[Line] = []
-            text = "" if is_bare(words) else self._wording.phrase(words, node, scope, notes)
+            text = "" if is_bare(words) else self._wording.phrase(words, node, scope, notes, ends=False)
             found = self._carry_out(meaning, node, scope)
             if isinstance(meaning, Source):
-                opening = f"carry out {title(meaning)}"
-                found = [Step(f"{opening}{text}{found[0].text[len(opening):]}", notes + found[0].notes, found[0].steps)]
+                found = [with_words(found[0], f"carry out {title(meaning)}", text, notes)]
             steps += found
         return steps
 
@@ -204,7 +204,7 @@ class Translator:
         known_already: List[Meaning] = []
         clauses: List[Step] = []
         for (meaning, name, words), joint in zip(leading, [*joints, ""]):
-            text += name.replace("_", " ") + self._wording.phrase(words, node, scope, notes) + joint
+            text += name.replace("_", " ") + self._wording.phrase(words, node, scope, notes, ends=False) + joint
             if any(meaning is one for one in known_already):
                 continue
             known_already.append(meaning)
@@ -310,12 +310,13 @@ class Translator:
         if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
             return Step(f"set {name} to the result of this:", steps=self._carry_out(meaning, node, scope))
         # An instruction that begins with a name is read the same as a tag.
-        leading = leading_names(text, scope) if in_brackets and not meaning else []
+        said = without_stop(text)
+        leading = leading_names(said, scope) if in_brackets and not meaning else []
         if leading:
             steps = self._run_each(leading, node, scope)
             if steps:
                 return Step(f"set {name} to the result of this:", steps=steps)
-            return self._sentence(f"set {name} to the result of this: ", leading, text, node, scope)
+            return self._sentence(f"set {name} to the result of this: ", leading, said, node, scope)
         opening = f"set {name} to the result of this: " if in_brackets and not meaning else f"set {name} to "
         text = f"<{text}>" if in_brackets and meaning else text
         return Step(opening + self._wording.phrase(text, node, scope, notes), notes)
@@ -339,6 +340,15 @@ def check_statement(node: Node) -> None:
     proposed = PROPOSED.match(node.text) if node.type == "tag" else None
     if proposed:
         raise LlmtmlError(node, f"'{proposed.group()}' is only proposed in the language, so it has no translation yet")
+
+
+def with_words(step: Step, opening: str, words: str, notes: List[Line]) -> Step:
+    """The step of a process with the words of its tag after its name, and its description after that. After a path that
+    ends in dots the description is a note, because one more dot would make another path."""
+    description = step.text[len(opening):]
+    if description and words.endswith("."):
+        return Step(opening + words, [*notes, Line(f"Note: {description[2:]}"), *step.notes], step.steps)
+    return Step(opening + words + description, notes + step.notes, step.steps)
 
 
 def is_bare(words: str) -> bool:
