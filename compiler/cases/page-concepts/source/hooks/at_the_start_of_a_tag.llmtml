@@ -1,0 +1,15 @@
+<define cook>
+  - a person who prepares orders
+<define vip>
+  - a guest who pays and tips
+<define close>
+  - lock the door
+<define close_friend>
+  - a guest who comes every week
+<load reject from shared/words.md>
+<cook brings the plates>
+<vip and cook eat together>
+<close friend brings a cake>
+helper = <cook with the clean apron>
+<reject the order>
+<close at noon>

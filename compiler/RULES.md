@@ -40,6 +40,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `declarations.md` | A value holds for as long as the agent uses the program | `values-that-last` |
 | `declarations.md` | Another agent doesn't see the variables | nothing to write, `page-declarations/hooks/another_agent` keeps the line as it is |
 | `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name` |
+| `concepts.md` | A concept executes nothing, also at the start of a tag | `page-concepts/hooks/at_the_start_of_a_tag` |
 | `concepts.md` | A path or a command is copied letter by letter | `page-concepts/hooks/paths_and_commands` |
 | `concepts.md` | Every program can load the global concepts | `page-concepts/hooks/in_place_of_the_name` |
 | `actions.md` | One tag can hold several actions | `page-actions/hooks/forms` |
@@ -87,7 +88,9 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `programs.md` | A program has a name, a description, loads and statements | `page-programs/hooks/check_order` |
 | `rules.md` | A rule has a name, a description and instructions | `page-rules/rules/clean_hands` |
 | `rules.md` | The instructions of a rule hold at the same time, so they have no numbers | `page-rules/rules/clean_hands` |
+| `rules.md` | A rule file loads the concept `rule` | `page-rules/rules/clean_hands` |
 | `rules.md` | The only exceptions are the ones the rule lists | `page-rules/rules/clean_hands` |
+| `rules.md` | A program or a process can't add an exception | `page-errors/hooks/exception`, `errors-in-use/processes/wrong_exception` |
 | `rules.md` | The exceptions are optional | `page-rules/rules/quiet` |
 | `statements.md` | A program can hold the five types of statements | `page-statements/hooks/five_types` |
 | `proposed.md` | A map is only proposed | `page-errors/hooks/map` |

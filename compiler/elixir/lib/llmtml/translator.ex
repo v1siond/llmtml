@@ -91,6 +91,9 @@ defmodule Llmtml.Translator do
     if kind in [:rule, :exception] and Source.process?(source),
       do: raise(Error, {node, "<#{node.text}> belongs to a rule, and a process writes its rules under <Process Rules>"})
 
+    if kind == :exception and Source.content(source, :rule) == [],
+      do: raise(Error, {node, "<#{node.text}> belongs to a rule, and this file has no <rule>"})
+
     {content(kind, Reader.content_lines(node), node, scope, names), scope}
   end
 
@@ -264,20 +267,25 @@ defmodule Llmtml.Translator do
   defp explained({meaning, name, words, _end}),
     do: [{meaning, name, words, ", where #{spaced(name)} means this:"}]
 
-  # The longest name that a text begins with, its meaning and the rest of the text. A name ends where its letters end.
+  # The longest name that a text begins with, its meaning and the rest of the text, when the name is something to carry
+  # out. A name ends where its letters end.
   defp leading_name(text, scope) do
-    ~r/(?<=[\p{L}\p{N}_-])(?![\p{L}\p{N}_\/-]|\.[\p{L}\p{N}_])/u
-    |> Regex.scan(text, return: :index)
-    |> Enum.reverse()
-    |> Enum.find_value(fn [{length, 0}] ->
-      name = binary_part(text, 0, length)
-      meaning = Scope.find(scope, name)
-      if carried_out?(meaning), do: {meaning, name, binary_part(text, length, byte_size(text) - length), ":"}
-    end)
+    name =
+      ~r/(?<=[\p{L}\p{N}_-])(?![\p{L}\p{N}_\/-]|\.[\p{L}\p{N}_])/u
+      |> Regex.scan(text, return: :index)
+      |> Enum.reverse()
+      |> Enum.map(fn [{length, 0}] -> binary_part(text, 0, length) end)
+      |> Enum.find(&Scope.find(scope, &1))
+
+    meaning = name && Scope.find(scope, name)
+    if carried_out?(meaning), do: {meaning, name, String.replace_prefix(text, name, ""), ":"}
   end
 
   defp carried_out?(%Source{}), do: true
-  defp carried_out?(%Definition{} = definition), do: not Definition.value?(definition)
+
+  defp carried_out?(%Definition{} = definition),
+    do: not Definition.value?(definition) and not Wording.concept?(definition)
+
   defp carried_out?(_meaning), do: false
 
   # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
