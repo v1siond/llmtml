@@ -42,7 +42,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `declarations.md` | Another agent doesn't see the variables | nothing to write, `page-declarations/hooks/another_agent` keeps the line as it is |
 | `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name`, `page-concepts/hooks/long_meanings` |
 | `concepts.md` | A concept executes nothing, also at the start of a tag | `page-concepts/hooks/at_the_start_of_a_tag`, `page-concepts/hooks/any_first_word` |
-| `concepts.md` | A path or a command without a dash is copied letter by letter, except a name in brackets, and no path loses or gains a dot | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
+| `concepts.md` | A path or a command of one line without a dash is copied letter by letter, except in the two cases of number 8 in the README, and `../..` keeps its dots | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
 | `concepts.md` | Every program can load the global concepts | `page-concepts/hooks/in_place_of_the_name` |
 | `actions.md` | One tag can hold several actions | `page-actions/hooks/forms` |
 | `actions.md` | A tag with the name of a process carries the process out | `page-actions/hooks/forms` |
