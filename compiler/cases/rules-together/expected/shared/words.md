@@ -2,7 +2,11 @@
 
 ## tool
 
-a thing that helps. Clean it after use.
+a thing that helps. Clean it with a towel and a sponge after use.
+
+## cloth
+
+a towel and a sponge
 
 ## duty
 
@@ -39,7 +43,7 @@ true when a guest who pays and comes often waits or the cook is alone
 
 ## warned
 
-a guest who was told. The cook and the waiter know it.
+a guest who was told. The cook tells every guest who pays and comes often.
 
 ## slogan
 
@@ -52,6 +56,14 @@ a guest who was told. The cook and the waiter know it.
 ## short_list
 
 mint, sage,
+
+## trays
+
+[one,two]
+
+## greet
+
+say hello. Then smile
 
 ## port
 

@@ -1,4 +1,4 @@
-<load sweep, close_shop, regular, table_of_two, busy, warned, slogan, day, short_list, port, brush from shared/words.md>
+<load sweep, close_shop, regular, table_of_two, busy, warned, slogan, day, short_list, port, brush, trays, pan from shared/words.md>
 <sweep the kitchen and close_shop before noon>
 <sweep and call the cook>
 <sweep these rooms if it is late>
@@ -13,3 +13,6 @@
 - bring bread if it rains or busy
 herbs = short_list
 - sit down if no regular is here
+- rest. the <brush> is new
+- wave if you need a pan or busy or table_of_two
+both = trays

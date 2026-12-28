@@ -20,8 +20,11 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 9. If there is a table for (a guest who pays and comes often): wave.
 10. If ((a guest who pays and comes often) waits or the cook is alone): wave.
 11. If the guest is a guest who was told: wave.
-    - Note: The cook and the waiter know it.
+    - Note: The cook tells every guest who pays and comes often.
 12. If the wall says "salt and pepper": wave.
 13. If it rains or ((a guest who pays and comes often) waits or the cook is alone): bring bread.
 14. Make a list named herbs with: mint, sage.
 15. If no (guest who pays and comes often) is here: sit down.
+16. Rest. The scrub --hard is new.
+17. If you need a flat pot or ((a guest who pays and comes often) waits or the cook is alone) or a table for (a guest who pays and comes often): wave.
+18. Make a list named both with: one, two.

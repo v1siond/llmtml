@@ -1,5 +1,7 @@
 <define tool>
-  - a thing that helps. Clean it after use.
+  - a thing that helps. Clean it with <cloth> after use.
+<define cloth>
+  - a towel and a sponge
 <define duty>
   - a job with a name and a day
 <define pan>
@@ -18,12 +20,16 @@
 <define busy>
   - true when a regular waits or the cook is alone
 <define warned>
-  - a guest who was told. The cook and the waiter know it.
+  - a guest who was told. The cook tells every regular.
 <define slogan>
   "salt and pepper"
 <define day>
   {day}
 <define short_list>
   mint, sage,
+<define trays>
+  [one,two]
+<define greet>
+  - say hello. Then smile
 <define port>
   8080,9090

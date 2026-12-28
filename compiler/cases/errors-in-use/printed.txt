@@ -9,6 +9,7 @@ hooks/each_other.llmtml:4: the definition of day_one uses itself
 hooks/else.llmtml:1: else has no if above it
 hooks/else_after_action.llmtml:4: else has no if above it
 hooks/else_twice.llmtml:5: else has no if above it
+hooks/empty_action.llmtml:4: nothing is carried out here, write the instruction before if or under the tag
 hooks/endless.llmtml:2: again carries itself out without end
 hooks/grow.llmtml:2: toppings is a definition and can't grow, copy it into a list of the program first: my_list = toppings
 hooks/list_block.llmtml:6: only plain lines can be written in a list or under a line that continues another one
