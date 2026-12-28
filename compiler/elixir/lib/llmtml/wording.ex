@@ -127,12 +127,10 @@ defmodule Llmtml.Wording do
   defp plain_word?({:variable, _name}, _written, _scope), do: true
 
   defp plain_word?(%Definition{} = meaning, written, scope) do
-    own?(meaning, scope) or (Definition.placeholder?(meaning) and not String.contains?(written, "_"))
+    Scope.own?(scope, meaning) or (Definition.placeholder?(meaning) and not String.contains?(written, "_"))
   end
 
-  defp plain_word?(meaning, _written, scope), do: own?(meaning, scope)
-
-  defp own?(meaning, scope), do: scope.inside |> Enum.take(1) |> Enum.any?(&Scope.same?(&1, meaning))
+  defp plain_word?(meaning, _written, scope), do: Scope.own?(scope, meaning)
 
   # A word of a path is left alone. `accept/reject` is no path, because each side is a name.
   defp in_path?(match, scope) do
@@ -283,7 +281,7 @@ defmodule Llmtml.Wording do
   defp stated({:variable, name}, false, no, {_node, _scope, _names, notes}), do: {"#{name} is #{no}true", notes}
 
   defp stated(%Definition{entries: [first | _]} = definition, is_truth, no, {node, scope, names, notes}) do
-    if not Definition.value?(definition) and (not is_truth or truth?(first.text)) do
+    if not Scope.own?(scope, definition) and not Definition.value?(definition) and (not is_truth or truth?(first.text)) do
       {text, notes} = meaning(definition, node, scope, names, notes, false)
       {statement(String.trim_trailing(text, "."), no), notes}
     end

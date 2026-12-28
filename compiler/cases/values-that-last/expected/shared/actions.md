@@ -18,6 +18,32 @@
 3. Set chairs to 8.
 4. Open the door.
 
+## check_back
+
+1. Wait for the waiter.
+    1. If the waiter is ill:
+        1. Close the kitchen.
+        2. Set spoons to 12.
+2. Polish the value of spoons.
+
+## date
+
+{date}
+
+## next_day
+
+1. Set date to tomorrow.
+2. Turn the page of the calendar.
+
+## add_salt
+
+add the value of late_tables spoons of salt to the soup
+
+## late
+
+1. Hurry.
+    1. If late: ring the bell.
+
 ## formula
 
 price = cost and tip

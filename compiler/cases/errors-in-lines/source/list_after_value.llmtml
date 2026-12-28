@@ -1,0 +1,7 @@
+<define pay>
+  - ask for the bill
+  total = the price of these
+  [
+    soup,
+    salad
+  ]

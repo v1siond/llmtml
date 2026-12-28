@@ -15,11 +15,15 @@ defmodule Llmtml.Scope do
   def enter(scope, meaning, names), do: %__MODULE__{names: names, inside: [meaning | scope.inside], outer: scope}
 
   @doc """
-  Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
-  that the file has itself keeps its meaning.
+  Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
   """
-  def leave(scope, inner),
-    do: %{scope | variables: Map.merge(scope.variables, Map.drop(inner.variables, Map.keys(scope.names)))}
+  def leave(scope, inner), do: %{scope | variables: Map.merge(scope.variables, inner.variables)}
+
+  @doc "The names of a load statement hold from its line on, also when the name had a value before."
+  def load(scope, names, brought) do
+    variables = Map.drop(scope.variables, Map.keys(names))
+    %{scope | names: Map.merge(scope.names, names), brought: merge(scope.brought, brought), variables: variables}
+  end
 
   def set(scope, name), do: put_in(scope.variables[Node.key(name)], {:variable, name})
 
@@ -48,6 +52,10 @@ defmodule Llmtml.Scope do
   defp conflict(one, other), do: {:conflict, [place(one), place(other)]}
 
   def same?(one, other), do: place(one) == place(other)
+
+  @doc "Says whether a text uses the name it is the meaning of, which is then an ordinary word."
+  def own?(_scope, nil), do: false
+  def own?(scope, meaning), do: scope.inside |> Enum.take(1) |> Enum.any?(&same?(&1, meaning))
 
   def inside?(scope, meaning), do: Enum.any?(scope.inside, &same?(&1, meaning))
 

@@ -8,3 +8,5 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     1. If the waiter is back: set plates to 12.
 2. Write the value of plates in the book.
 3. If one is missing: count plates again.
+4. If the book is lost: count plates.
+5. Set spares to count plates.
