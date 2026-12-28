@@ -51,8 +51,9 @@ module Llmtml
   # same as no other letter.
   def self.small(text) = text.chars.map { |letter| small_letter(letter) }.join
 
-  # A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`.
-  FULL_STOP = %r{(?<=[^ /\\.])\.+}
+  # A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`,
+  # and so do two dots, as in `git diff main..`.
+  FULL_STOP = %r{(?<=[^ /\\.])(?:\.(?!\.)|\.{3,})}
   SENTENCE_END = /(?:#{FULL_STOP}|[!?])/
 
   def self.without_full_stop(words) = words.sub(/#{FULL_STOP}\z/, "")

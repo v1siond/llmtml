@@ -14,7 +14,7 @@ module Llmtml
     A_THING = /\A#{Llmtml.any_case("an?")} +/
     TRUTH = /\A#{Llmtml.any_case("true (?:when|if)")} +/
     AND_OR = /(?<![#{WORD}-])(?:#{Llmtml.any_case("and|or")})(?![#{WORD}-])/
-    OPERATOR = /( *, *| +(?:#{Llmtml.any_case("and|or")}) +)/
+    OPERATOR = /( *, *(?:(?:#{Llmtml.any_case("and|or")}) +)?| +(?:#{Llmtml.any_case("and|or")}) +)/
     NOT = Llmtml.any_case("not").freeze
     SINGLE_WORD = /\A(?:#{NOT} +)?(\p{L}[#{WORD}-]*)\z/
     THIS_IS_A = /\A *#{Llmtml.any_case("this is")} +(#{NOT} +)?#{Llmtml.any_case("an?")} +(\p{L}[#{WORD} -]*)\z/
@@ -49,7 +49,7 @@ module Llmtml
       while (match = pattern.match(text, position))
         done << text[position...match.begin(0)]
         words = replacement(match, node, scope, notes, ends)
-        position = match.end(0) + repeated_noun(words, match)
+        position = match.end(0) + repeated_noun(words, match) + extra_stop(words, match.post_match)
         done << (words == match[0] ? words : fitted_in(words, match, scope))
       end
       done + text[position..]
@@ -170,6 +170,9 @@ module Llmtml
     def written_name(match) = match.named_captures.values_at("brackets", "name", "underscored").compact.first
 
     def value?(meaning) = meaning.is_a?(Definition) && meaning.value?
+
+    # A path that ends in dots needs no full stop after it, because one more dot would make another path.
+    def extra_stop(words, rest) = words.end_with?(".") && rest.match?(/\A\.(?![#{WORD}.])/) ? 1 : 0
 
     # The meaning with the letter and the brackets it needs in its place. A value keeps its first letter.
     def fitted_in(words, match, scope)

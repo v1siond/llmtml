@@ -169,7 +169,8 @@ module Llmtml
       add = node.tag? && head.match(ADD_TO)
       return [add_to(add[1], add[2], node, scope)] if add
 
-      parts = Reader.without_stop(head).split(AND, -1)
+      said = Reader.without_stop(head)
+      parts = said.split(AND, -1)
       meanings = parts.map { |part| scope.find(part) }
       if meanings.all? { |one| one && !one.is_a?(Variable) && (node.tag? || !scope.own?(one)) }
         check_no_list(line)
@@ -178,8 +179,8 @@ module Llmtml
       end
 
       check_names(head, parts, node, scope) if node.tag?
-      leading = node.tag? ? leading_names(head, scope) : []
-      return run_each(leading, node, scope) || [sentence("", leading, head, node, scope)] if leading.any?
+      leading = node.tag? ? leading_names(said, scope) : []
+      return run_each(leading, node, scope) || [sentence("", leading, said, node, scope)] if leading.any?
 
       [in_words(head, line, scope)]
     end
@@ -225,11 +226,20 @@ module Llmtml
         next carry_out(meaning, node, scope) unless meaning.is_a?(Source)
 
         notes = []
-        text = bare?(words) ? "" : @wording.phrase(words, node, scope, notes)
-        step = carry_out(meaning, node, scope).first
-        opening = "carry out #{meaning.title}"
-        [Step.new("#{opening}#{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
+        text = bare?(words) ? "" : @wording.phrase(words, node, scope, notes, ends: false)
+        [process_with_words(carry_out(meaning, node, scope).first, "carry out #{meaning.title}", text, notes)]
       end
+    end
+
+    # The step of a process with the words of its tag after its name, and its description after that. After a path that
+    # ends in dots the description is a note, because one more dot would make another path.
+    def process_with_words(step, opening, words, notes)
+      description = step.text.delete_prefix(opening)
+      if description != "" && words.end_with?(".")
+        note = Line.new("Note: #{description[2..]}", [])
+        return Step.new(opening + words, [*notes, note, *step.notes], step.steps)
+      end
+      Step.new(opening + words + description, notes + step.notes, step.steps)
     end
 
     # `<reject the late order>` keeps its sentence, and what its names mean comes after it. Nothing in the words says if a
@@ -240,7 +250,7 @@ module Llmtml
       clauses = {}.compare_by_identity
       words = leading.each_with_index.map do |(meaning, name, rest), index|
         spaced = name.tr("_", " ")
-        said = @wording.phrase(rest, node, scope, notes)
+        said = @wording.phrase(rest, node, scope, notes, ends: false)
         clauses[meaning] ||= clause(spaced, carry_out(meaning, node, scope))
         "#{spaced}#{said}#{joints[index]}"
       end
@@ -388,12 +398,13 @@ module Llmtml
       end
 
       # An instruction that begins with a name is read the same as a tag.
-      leading = in_brackets && !meaning ? leading_names(text, scope) : []
+      said = Reader.without_stop(text)
+      leading = in_brackets && !meaning ? leading_names(said, scope) : []
       if leading.any?
         steps = run_each(leading, node, scope)
         return Step.new("set #{name} to the result of this:", [], steps) if steps
 
-        return sentence("set #{name} to the result of this: ", leading, text, node, scope)
+        return sentence("set #{name} to the result of this: ", leading, said, node, scope)
       end
 
       opening = in_brackets && !meaning ? "set #{name} to the result of this: " : "set #{name} to "
