@@ -41,3 +41,16 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     - the shelf with salt
     - the shelf with rice
     1. Write what is missing.
+18. If they are dirty: wash the plates.
+19. Put them on the shelf.
+20. If they are dirty: wash the plates.
+21. Dry the glasses.
+22. If the guest waves: wave back.
+23. Otherwise: smile.
+24. Open the door.
+25. The order goes back to the waiter. Tell the waiter the reason.
+26. If they are dirty: wash the plates.
+27. Turn off the tap.
+28. If it is late:
+    1. If they are dirty: wash the plates.
+    2. Count the plates.

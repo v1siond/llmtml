@@ -11,8 +11,9 @@ defmodule Llmtml.Scope do
 
   defstruct names: %{}, brought: %{}, variables: %{}, inside: [], outer: nil, only_as_written: false
 
-  @doc "The scope of a text that is written in another place and used here."
-  def enter(scope, meaning, names), do: %__MODULE__{names: names, inside: [meaning | scope.inside], outer: scope}
+  @doc "The scope of a text that is written in another place and used here. The values set so far hold in it too."
+  def enter(scope, meaning, names),
+    do: %__MODULE__{names: names, variables: scope.variables, inside: [meaning | scope.inside], outer: scope}
 
   @doc """
   Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
@@ -21,7 +22,7 @@ defmodule Llmtml.Scope do
 
   @doc "The names of a load statement hold from its line on, also when the name had a value before."
   def load(scope, names, brought) do
-    variables = Map.drop(scope.variables, Map.keys(names))
+    variables = Map.drop(scope.variables, Map.keys(names) ++ Map.keys(brought))
     %{scope | names: Map.merge(scope.names, names), brought: merge(scope.brought, brought), variables: variables}
   end
 
@@ -62,6 +63,6 @@ defmodule Llmtml.Scope do
   @doc "Where a meaning is written, which is also what makes two meanings the same one."
   def place(%Definition{node: node}), do: "#{node.path}:#{node.line}"
   def place(%Source{path: path}), do: path
-  def place({:variable, name}), do: "the variable #{name}"
+  def place({:variable, name}), do: "the variable #{Node.key(name)}"
   def place({:conflict, places}), do: Enum.join(places, ", ")
 end

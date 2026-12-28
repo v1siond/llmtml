@@ -7,6 +7,7 @@ hooks/dash.llmtml:1: an instruction written out as text begins with a dash, and 
 hooks/deep.llmtml:5: check_back holds statements, so it is used only in a tag that holds nothing but names and a condition
 hooks/each_other.llmtml:4: the definition of day_one uses itself
 hooks/else.llmtml:1: else has no if above it
+hooks/else_after_action.llmtml:4: else has no if above it
 hooks/else_twice.llmtml:5: else has no if above it
 hooks/endless.llmtml:2: again carries itself out without end
 hooks/grow.llmtml:2: toppings is a definition and can't grow, copy it into a list of the program first: my_list = toppings
@@ -27,3 +28,5 @@ hooks/underscore.llmtml:1: lost_order was never loaded or defined above this lin
 hooks/variable.llmtml:2: plates holds a variable, and a variable can't be carried out
 hooks/word.llmtml:1: vegetarian was never loaded or defined above this line
 processes/check_stock.llmtml:11: reject has more than one meaning here, load it in this file: shared/actions.md:1, shared/other.md:1
+processes/wrong_exception.llmtml:3: <exception> belongs to a rule, and a process writes its rules under <Process Rules>
+processes/wrong_rule.llmtml:3: <rule> belongs to a rule, and a process writes its rules under <Process Rules>

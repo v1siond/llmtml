@@ -22,11 +22,19 @@
   - turn the page of the calendar
 # an action reads what its program sets
 <define add_salt>
-  - add <late_tables> spoons of salt to the soup
+  - add <late_tables> spoons of salt to the water
 # its own name, in a condition
 <define late>
   - hurry
     <if late>
       - ring the bell
+# another action sets the value of this name, and the next one reads it
+<define benches>
+  - the benches by the window
+<define book_benches>
+  benches = 4
+  - open the book
+<define lay_benches>
+  - lay <benches>
 <define formula>
   price = cost and tip
