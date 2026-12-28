@@ -10,3 +10,4 @@
 <check_stock for the vip>
 total = <check_stock ../..>
 <check_stock ../.. if it is late>
+<check_stock shared/>

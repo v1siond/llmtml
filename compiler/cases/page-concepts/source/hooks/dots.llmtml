@@ -53,3 +53,14 @@ far = far_folder
 - go to <shop_folder>. Then wave.
 - run <dash_stage>. Then go to <dash_folder>.
 - say <bill>.
+<define wipe>
+  - rm -r out/
+<define store>
+  shared/
+<define far_store>
+  - shop\
+- run <wipe>
+- run <wipe>. Then go to <store>.
+- go to <store> and wave
+- go to <far_store>
+- say hello if you are in <store>

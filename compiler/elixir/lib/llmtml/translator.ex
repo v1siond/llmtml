@@ -306,10 +306,10 @@ defmodule Llmtml.Translator do
 
   defp run_alone({definition, _name, _words}, node, scope, names), do: carry_out(definition, node, scope, names)
 
-  # The description of a process follows its name as a sentence. After a path that ends in dots it is a note, because one
-  # more dot would make another path.
+  # The description of a process follows its name as a sentence. After a path that ends in dots or a slash it is a
+  # note, because one more dot would make another path.
   defp with_description(opening, ". " <> description = rest) do
-    if String.ends_with?(opening, "."),
+    if Node.path_at_end?(opening),
       do: {opening, [%{text: "Note: #{description}", items: []}]},
       else: {opening <> rest, []}
   end

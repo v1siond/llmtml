@@ -47,6 +47,9 @@ defmodule Llmtml.Node do
 
   def without_full_stop(text), do: String.replace(text, ~r/#{full_stop()}$/u, "")
 
+  @doc "True when the text ends in a path that ends in a slash or in dots. A full stop after it would make another path."
+  def path_at_end?(text), do: text =~ ~r/[.\/\\]$/
+
   @doc "A pattern that finds the words in small letters and in capitals."
   def any_case(words), do: for(<<letter::utf8 <- words>>, into: "", do: both_cases(<<letter::utf8>>))
 

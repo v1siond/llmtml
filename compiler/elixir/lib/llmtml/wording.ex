@@ -443,9 +443,9 @@ defmodule Llmtml.Wording do
   def first_letter("", _change), do: ""
   def first_letter(<<first::utf8, rest::binary>>, change), do: change.(<<first::utf8>>) <> rest
 
-  # A path that ends in dots needs no full stop after it, because one more dot would make another path.
+  # A path that ends in dots or a slash needs no full stop after it, because one more dot would make another path.
   defp extra_stop(text, rest) do
-    if String.ends_with?(text, ".") and rest =~ ~r/^\.(?![#{@letter}.])/u, do: 1, else: 0
+    if Node.path_at_end?(text) and rest =~ ~r/^\.(?![#{@letter}.])/u, do: 1, else: 0
   end
 
   # `cook helper`, with cook as "a helper that ...", says helper once.

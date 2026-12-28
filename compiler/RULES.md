@@ -42,7 +42,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `declarations.md` | Another agent doesn't see the variables | nothing to write, `page-declarations/hooks/another_agent` keeps the line as it is |
 | `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name`, `page-concepts/hooks/long_meanings` |
 | `concepts.md` | A concept executes nothing, also at the start of a tag | `page-concepts/hooks/at_the_start_of_a_tag`, `page-concepts/hooks/any_first_word` |
-| `concepts.md` | A path or a command is copied letter by letter | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
+| `concepts.md` | A path or a command without a dash is copied letter by letter, and no path loses or gains a dot | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
 | `concepts.md` | Every program can load the global concepts | `page-concepts/hooks/in_place_of_the_name` |
 | `actions.md` | One tag can hold several actions | `page-actions/hooks/forms` |
 | `actions.md` | A tag with the name of a process carries the process out | `page-actions/hooks/forms` |
@@ -80,10 +80,11 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `if.md` | One condition can decide about several names | `page-if/hooks/forms` |
 | `if.md` | A dash line can have a condition | `page-if/hooks/forms` |
 | `if.md` | `else if` and `else` follow an `if` | `page-if/hooks/else` |
-| `if.md` | A condition is a comparison, a question or a name that is true or false | `page-if/hooks/true_or_false` |
+| `if.md` | A condition is a comparison, a question or a name that is true or false | `page-if/hooks/true_or_false`, `page-values/hooks/operators` |
 | `if.md` | `not` belongs to its own part of the condition | `page-if/hooks/true_or_false` |
 | `if.md` | A condition goes to the end of its line | `page-if/hooks/to_the_end_of_the_line` |
 | `processes.md` | A process has a name, a description, rules, loads and statements | `page-processes/shared/processes/check_stock` |
+| `processes.md` | `<Process Rules>` can be left out | `page-processes/shared/processes/b` |
 | `processes.md` | A process is found by its Process Name | `page-processes/hooks/run` |
 | `processes.md` | The program goes on after the tag of the process | `page-processes/hooks/run`, `page-processes/hooks/with_words` |
 | `processes.md` | A statement of the process can end the program | nothing to write, the text of the statement says it |

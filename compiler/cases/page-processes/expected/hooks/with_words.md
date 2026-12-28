@@ -39,3 +39,8 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     - Rule: The person who prepares orders executes every statement.
     1. Count the boxes.
     2. Write it in the book.
+8. Carry out Check Stock shared/
+    - Note: Counts what is left.
+    - Rule: The person who prepares orders executes every statement.
+    1. Count the boxes.
+    2. Write it in the book.

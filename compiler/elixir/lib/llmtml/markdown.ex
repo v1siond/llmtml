@@ -21,8 +21,8 @@ defmodule Llmtml.Markdown do
 
   def steps(steps), do: steps |> numbered("") |> Enum.join("\n")
 
-  @doc "The text with a period, unless it already ends."
-  def ended(text), do: if(text =~ ~r/[.!?:]$/, do: text, else: text <> ".")
+  @doc "The text with a period, unless it already ends or ends in a slash, which belongs to a path."
+  def ended(text), do: if(text =~ ~r/[.!?:\/\\]$/, do: text, else: text <> ".")
 
   defp bullets(lines, indent) do
     Enum.flat_map(lines, fn line ->

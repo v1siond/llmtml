@@ -32,3 +32,8 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 25. Go to ../.. Then wave.
 26. Run git add . Then go to ../..
 27. Say the paper with the price.
+28. Run rm -r out/
+29. Run rm -r out/ Then go to shared/
+30. Go to shared/ and wave.
+31. Go to shop\
+32. If you are in shared/: say hello.
