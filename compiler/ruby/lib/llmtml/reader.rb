@@ -21,10 +21,17 @@ module Llmtml
       items.select { |item| is_list && item != "" }
     end
 
-    # Says whether it holds statements of its own: a tag, a value, or a condition with a block under it. They don't fit inside
-    # a sentence, so such a definition is only carried out.
-    def statements?
-      lines.any? { |line| %i[tag set].include?(line.node.type) || (line.children.any? && Reader.split_condition(line.text).last != "") }
+    # Says whether it holds statements of its own: a tag, a value, or a condition with a block under it, also when they are
+    # under one of its lines. They don't fit inside a sentence, so such a definition is only carried out.
+    def statements? = lines.any? { |line| statement?(line) }
+
+    private
+
+    def statement?(line)
+      return true if %i[tag set].include?(line.node.type)
+      return false if line.children.empty?
+
+      Reader.split_condition(line.text).last != "" || Reader.statements(line.children).any? { |one| statement?(one) }
     end
   end
 
@@ -59,6 +66,10 @@ module Llmtml
     OPENING = /\A<(?:#{Llmtml.any_case("define|load")}) [^<>]+>/
     LOAD = /\A#{Llmtml.any_case("load")} +(.+) +#{Llmtml.any_case("from")} +(.+)\z/
     LOST = "only plain lines can be written in a list or under a line that continues another one"
+    NOT_CONTINUED = {
+      set: "nothing can be written under a line that sets a value",
+      tag: "an instruction written out as text begins with a dash, and a line that continues it goes further in"
+    }.freeze
     AS = / +#{Llmtml.any_case("as")} +/
 
     module_function
@@ -205,6 +216,9 @@ module Llmtml
       in_list = false
       node.children.flat_map { |child| with_plain_lines(child) }.each do |child|
         next found << entry(child) unless child.plain?
+
+        reason = NOT_CONTINUED[found.last&.node&.type]
+        raise Error.new(child, reason) if reason
 
         block = child.children.find { |one| !one.plain? }
         raise Error.new(block, LOST) if block && (found.any? || child.text == "[")

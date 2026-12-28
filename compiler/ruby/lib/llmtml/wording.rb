@@ -163,8 +163,7 @@ module Llmtml
     def plain_word?(meaning, written, scope)
       return true if meaning.is_a?(Variable)
 
-      is_own = scope.inside.first&.place == meaning.place
-      is_own || (meaning.is_a?(Definition) && meaning.placeholder? && !written.include?("_"))
+      scope.own?(meaning) || (meaning.is_a?(Definition) && meaning.placeholder? && !written.include?("_"))
     end
 
     # A word of a path is left alone. `accept/reject` is no path, because each side is a name.
@@ -188,7 +187,7 @@ module Llmtml
       meaning = found && scope.find(found[2])
       no = found && found[1] ? "not " : ""
       return "#{meaning.name} is #{no}true" if meaning.is_a?(Variable) && !truth
-      return if !meaning.is_a?(Definition) || meaning.value?
+      return if !meaning.is_a?(Definition) || scope.own?(meaning) || meaning.value?
       return if truth && !meaning.lines.first.text.match?(TRUTH)
 
       statement(meaning(meaning, node, scope, notes, ends: false).sub(/\.+\z/, ""), no)

@@ -28,7 +28,7 @@ module Llmtml
 
     # The text of a definition may name what its program loads, so a name the file lacks is looked up in the others.
     def definitions(source)
-      others = Scope.new(@names.all_definitions, only_as_written: true)
+      others = Scope.new(@names.all, only_as_written: true)
       source.definitions.flat_map do |one|
         scope = others.enter(one, @names.own[source.path])
         ["## #{one.name}", one.statements? ? Markdown.steps(steps(one.lines, scope)) : definition_text(one, scope)]
@@ -119,6 +119,7 @@ module Llmtml
 
       check_statement(node)
       head, condition = Reader.split_condition(otherwise || line.text)
+      check_no_list(line) if head == ""
       notes = []
       words = "if #{@wording.condition(condition, node, scope, notes)}" unless condition == ""
       opening = [("otherwise" if otherwise), words].compact.join(", ")
@@ -131,6 +132,11 @@ module Llmtml
 
       steps.last.steps += block
       steps
+    end
+
+    # Names that are carried out and a condition have no place for a list, so it would be lost.
+    def check_no_list(line)
+      raise Error.new(line.node, "a list goes with an instruction in words, and this line has none") if line.items.any?
     end
 
     def check_statement(node)
@@ -149,7 +155,9 @@ module Llmtml
       return [add_to(add[1], add[2], node, scope)] if add
 
       parts = head.split(AND, -1)
-      if parts.all? { |part| ![nil, Variable].include?(scope.find(part)&.class) }
+      meanings = parts.map { |part| scope.find(part) }
+      if meanings.all? { |one| one && !one.is_a?(Variable) && (node.tag? || !scope.own?(one)) }
+        check_no_list(line)
         found = parts.map { |part| Wording.known(part, node, scope) }
         return found.flat_map { |meaning| carry_out(meaning, node, scope) }
       end
@@ -274,6 +282,7 @@ module Llmtml
       in_brackets = value[/\A<(.*)>\z/, 1]
       text = Llmtml.trim(in_brackets || value)
       meaning = scope.find(text)
+      meaning = nil if !in_brackets && scope.own?(meaning)
       items = value_items(meaning, value)
       return list_value(name, items, node, scope) if items
 

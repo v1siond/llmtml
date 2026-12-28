@@ -31,11 +31,12 @@ module Llmtml
     # The scope of a text that is written in another place and used here.
     def enter(meaning, names) = Scope.new(names.dup, outer: self, inside: [meaning, *inside])
 
-    # Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. A name
-    # that the file has itself keeps its meaning.
-    def leave(inner) = @variables.update(inner.variables.reject { |name, _one| @names.key?(name) })
+    # Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
+    def leave(inner) = @variables.update(inner.variables)
 
+    # The names of a load statement hold from its line on, also when the name had a value before.
     def load(names, brought)
+      names.each_key { |name| @variables.delete(name) }
       @names.update(names)
       @brought.replace(Scope.merge(@brought, brought))
     end
@@ -49,6 +50,9 @@ module Llmtml
 
     # The names that count wherever they are written, the longest first.
     def plain_names = all_names.uniq.sort_by { |name| [-name.length, name.b] }
+
+    # Says whether a text uses the name it is the meaning of, which is then an ordinary word.
+    def own?(meaning) = !meaning.nil? && inside.first&.place == meaning.place
 
     def inside?(meaning) = inside.any? { |one| one.place == meaning.place }
 

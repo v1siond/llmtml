@@ -38,9 +38,12 @@ module Llmtml
       end
     end
 
-    # Every definition of the files that only define names, for a text that names what its program loads.
-    def all_definitions
-      @folder.sources.select(&:only_defines?).reduce({}) { |names, source| Scope.merge(names, Names.defined(source)) }
+    # Every value of the folder and every definition of the files that only define names, for a text that names what its
+    # program loads or sets.
+    def all
+      defines = @folder.sources.select(&:only_defines?)
+      definitions = defines.reduce({}) { |names, source| Scope.merge(names, Names.defined(source)) }
+      assigned_in(@folder.sources).merge(definitions)
     end
 
     private
@@ -122,8 +125,10 @@ module Llmtml
         following += own.fetch(path, {}).values.map { |meaning| meaning.is_a?(Source) ? meaning.path : meaning.node.path }
       end
       others = (reached - [process.path, program.path]).sort_by(&:b)
-      {}.merge(*[*others.map { |path| @folder.source(path) }, program].map { |source| assigned(source.nodes) })
+      assigned_in([*others.map { |path| @folder.source(path) }, program])
     end
+
+    def assigned_in(sources) = {}.merge(*sources.map { |source| assigned(source.nodes) })
 
     def assigned(nodes)
       lines = nodes.flat_map { |node| carried_out(node) }
