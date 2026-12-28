@@ -15,6 +15,7 @@ const DETERMINERS = anyCase(
 const WORD = '\\p{L}\\p{N}_'
 const ARTICLE = new RegExp(`^(?:${anyCase('an?|the')}) +`)
 const TRUTH = new RegExp(`^${anyCase('true (?:when|if)')} +`)
+const AND_OR = new RegExp(`(?<![${WORD}\\-])(?:${anyCase('and|or')})(?![${WORD}\\-])`, 'u')
 const OPERATOR = new RegExp(`( *, *| +(?:${anyCase('and|or')}) +)`)
 const NOT = anyCase('not')
 const SINGLE_WORD = new RegExp(`^(?:${NOT} +)?(\\p{L}[${WORD}\\-]*)$`, 'u')
@@ -50,7 +51,7 @@ export class Wording {
       done += text.slice(position, found.index)
       const words = this.#replacement(match, node, scope, notes, ends)
       position = found.index + match.whole.length + repeatedNoun(words, match)
-      done += words === match.whole ? words : sentenceCase(words, done)
+      done += words === match.whole ? words : fittedIn(words, match, scope)
       pattern.lastIndex = position
     }
     return done + text.slice(position)
@@ -63,8 +64,9 @@ export class Wording {
     if (meaning.is === 'variable') return afterDeterminer(match.determiner, apart(match, `the value of ${meaning.name}`), false)
     const isLast = ends && /^[ .!?]*$/.test(match.after)
     const words = this.meaning(meaning, node, scope, notes, isLast)
-    const cut = match.after || !isLast ? withoutPeriod(words) : words
-    return afterDeterminer(match.determiner, cut, meaning.is === 'definition' && isValue(meaning))
+    const isAValue = meaning.is === 'definition' && isValue(meaning)
+    const cut = !isAValue && (match.after || !isLast) ? withoutPeriod(words) : words
+    return afterDeterminer(match.determiner, cut, isAValue)
   }
 
   /** The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes. */
@@ -75,12 +77,17 @@ export class Wording {
     checkUsable(meaning, node, scope)
     const inner = scope.enter(meaning, this.#ownOf(meaning.node.path))
     const [first, ...others] = linesOfText(meaning.entries)
-    if (ends && !others.length && !first.items.length) return this.phrase(first.text, first.node, inner, notes)
+    if (ends && !others.length && !first.items.length) {
+      const whole = this.phrase(first.text, first.node, inner, notes)
+      this.noteKind(meaning, withoutPeriod(whole), scope, notes)
+      return whole
+    }
     const [sentence, rest] = firstSentence(first.text)
     // The list goes to a note, so the colon that opened it goes too.
     const opening = first.items.length ? sentence.replace(/:+$/, '') : sentence
     const words = this.phrase(opening, first.node, inner, notes, { ends: false })
     if (!isNoted(notes, meaning)) this.#noteRest(meaning, [{ ...first, text: rest }, ...others], inner, notes)
+    this.noteKind(meaning, withoutPeriod(words), scope, notes)
     return words
   }
 
@@ -97,11 +104,12 @@ export class Wording {
     const over = items.length && first.items.length ? first.text.replace(/:+$/, '') : ''
     const beside = { ...first, text: over, items: items.length ? [] : first.items }
     if (!isNoted(notes, one)) this.#noteRest(one, [beside, ...others], inner, notes)
-    this.#noteKind(one.kind, parts.join(', '), scope, notes)
+    this.noteKind(one, parts.join(', '), scope, notes)
     return parts
   }
 
-  #noteRest(meaning: Definition, lines: Entry[], inner: Scope, notes: Line[]): void {
+  #noteRest(meaning: Definition, lines: Entry[], scope: Scope, notes: Line[]): void {
+    const inner = scope.asCondition(false)
     for (const line of lines.filter(({ text, items }) => text || items.length)) {
       const words = this.phrase(line.text, line.node, inner, notes)
       const items = this.items(line, inner, notes)
@@ -109,13 +117,17 @@ export class Wording {
     }
   }
 
-  #noteKind(kind: Definition | undefined, words: string, scope: Scope, notes: Line[]): void {
-    if (!kind || isNoted(notes, kind)) return
-    const inner = scope.enter(kind, this.#ownOf(kind.node.path))
+  /** Adds what the kind of a definition says about it. One line says it once for each thing. */
+  noteKind(one: Definition, words: string, scope: Scope, notes: Line[]): void {
+    const { kind } = one
+    if (!kind) return
+    const both = `${place(one)} is ${place(kind)}`
+    if (notes.some((note) => note.place === both)) return
+    const inner = scope.enter(kind, this.#ownOf(kind.node.path)).asCondition(false)
     const lines = linesOfText(kind.entries)
     const whole = lines.map((line) => this.phrase(line.text, line.node, inner, notes)).join(' ')
     const items = lines.flatMap((line) => this.items(line, inner, notes))
-    notes.push({ text: `Note: ${words} is ${whole}`, items, place: place(kind) })
+    notes.push({ text: `Note: ${words} is ${whole}`, items, place: both })
   }
 
   /** The items of the list under a line, with their names replaced. */
@@ -125,7 +137,8 @@ export class Wording {
 
   /** The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
    * statement, such as "this is an order that arrived after closing time". */
-  condition(text: string, node: Node, scope: Scope, notes: Line[]): string {
+  condition(text: string, node: Node, outside: Scope, notes: Line[]): string {
+    const scope = outside.asCondition(true)
     const word = SINGLE_WORD.exec(text)?.[1]
     if (word && !PLAIN_CONDITIONS.includes(small(word))) known(word, node, scope)
     let position = 0
@@ -134,22 +147,23 @@ export class Wording {
       const part = text.slice(position, position + masked.length)
       position += masked.length
       if (index % 2) return part
-      // "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
-      const stated = afterName ? undefined : this.#stated(part, node, scope, notes)
-      afterName = stated === undefined && endsWithName(part, scope)
+      // "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
+      // meaning is one that can be true.
+      const stated = this.#stated(part, afterName, node, scope, notes)
+      afterName = stated === undefined ? endsWithName(part, scope) : afterName
       return stated ?? this.phrase(part, node, scope, notes, { ends: false })
     }).join('')
   }
 
-  #stated(part: string, node: Node, scope: Scope, notes: Line[]): string | undefined {
+  #stated(part: string, leans: boolean, node: Node, scope: Scope, notes: Line[]): string | undefined {
     const truth = THIS_IS_A.exec(part)
     const found = truth ?? WHOLE_SIDE.exec(part)
     const meaning = found ? scope.find(found[2]) : undefined
     const no = found?.[1] ? 'not ' : ''
-    if (meaning?.is === 'variable' && !truth) return `${meaning.name} is ${no}true`
+    if (meaning?.is === 'variable' && !truth && !leans) return `${meaning.name} is ${no}true`
     if (meaning?.is !== 'definition' || scope.isOwn(meaning) || isValue(meaning)) return undefined
-    if (truth && !TRUTH.test(meaning.entries[0].text)) return undefined
-    return statement(withoutPeriod(this.meaning(meaning, node, scope, notes, false)), no)
+    if ((truth || leans) && !TRUTH.test(meaning.entries[0].text)) return undefined
+    return statement(withoutPeriod(this.meaning(meaning, node, scope, notes, false)), no, scope)
   }
 }
 
@@ -178,6 +192,33 @@ export function known(name: string, node: Node, scope: Scope): Meaning {
   throw new LlmtmlError(node, `${name} has more than one meaning here, load it in this file: ${meaning.places.join(', ')}`)
 }
 
+/** Says whether a line opens with a value, which can be a command or a path and keeps its small letter. */
+export function beginsWithValue(text: string, scope: Scope): boolean {
+  const found = namePattern(scope).exec(text)
+  if (!found || found.index > 0) return false
+  const match = matchOf(found, text)
+  const meaning = match.written && !match.determiner ? scope.find(match.written) : undefined
+  if (!match.written || meaning?.is !== 'definition' || !isValue(meaning)) return false
+  return match.brackets !== undefined || !(inPath(match, scope) || isPlainWord(meaning, match.written, scope))
+}
+
+/** The meaning with the letter and the brackets it needs in its place. A value keeps its first letter. */
+function fittedIn(words: string, match: Match, scope: Scope): string {
+  const meaning = scope.find(match.written ?? '')
+  const isAValue = !match.determiner && meaning?.is === 'definition' && isValue(meaning)
+  const fitted = isAValue ? words : sentenceCase(words, match.before)
+  // In "no guest who eats and pays" the brackets begin after `no`. An article is a part of the meaning.
+  const word = match.determiner ?? 'a'
+  const begins = ['a', 'an'].includes(small(word)) ? 0 : word.length + 1
+  return fitted.slice(0, begins) + inBrackets(fitted.slice(begins), scope)
+}
+
+/** A condition reads another way when a meaning brings its own `and` or `or`, so that meaning stays together. */
+function inBrackets(words: string, scope: Scope): string {
+  const isOpen = scope.inCondition && AND_OR.test(maskQuoted(words).replace(/\([^()]*\)/g, ''))
+  return isOpen ? `(${words})` : words
+}
+
 /** A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or a process
  * may use its own name as an ordinary word. */
 function isPlainWord(meaning: Meaning, written: string, scope: Scope): boolean {
@@ -201,17 +242,16 @@ function apart(match: Match, words: string): string {
 function checkUsable(one: Definition, node: Node, scope: Scope): void {
   if (scope.isInside(one)) throw new LlmtmlError(node, `the definition of ${one.name} uses itself`)
   if (!hasStatements(one)) return
-  throw new LlmtmlError(
-    node, `${one.name} holds statements, so it is used only in a tag that holds nothing but names and a condition`)
+  throw new LlmtmlError(node, `${one.name} holds statements, so it is used only in a tag that begins with its name`)
 }
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))
 
 const withoutPeriod = (words: string): string => words.replace(/\.+$/, '')
 
-function statement(words: string, no: string): string {
-  if (TRUTH.test(words)) return (no ? 'it is not true that ' : '') + words.replace(TRUTH, '')
-  return ARTICLE.test(words) ? `this is ${no}${firstLetter(words, lower)}` : no + words
+function statement(words: string, no: string, scope: Scope): string {
+  if (TRUTH.test(words)) return (no ? 'it is not true that ' : '') + inBrackets(words.replace(TRUTH, ''), scope)
+  return ARTICLE.test(words) ? `this is ${no}${inBrackets(firstLetter(words, lower), scope)}` : no + inBrackets(words, scope)
 }
 
 function endsWithName(part: string, scope: Scope): boolean {
@@ -229,8 +269,8 @@ function afterDeterminer(determiner: string | undefined, words: string, value: b
 }
 
 /** A sentence opens with a capital. An article that opened a definition loses its own in the middle of one. */
-function sentenceCase(words: string, done: string): string {
-  const before = trim(done)
+function sentenceCase(words: string, written: string): string {
+  const before = trim(written)
   if (!before) return words
   if (/[.!?]$/.test(before)) return firstLetter(words, upper)
   return ARTICLE.test(words) ? firstLetter(words, lower) : words

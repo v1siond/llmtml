@@ -244,14 +244,15 @@ export const isValue = (one: Definition): boolean => one.entries[0].node.type ==
 
 export const isPlaceholder = (one: Definition): boolean => /^\{[^{}]*\}$/.test(one.entries[0].text)
 
-/** The items of a value that is a list, however the list is written. A placeholder is never a list. */
+/** The items of a value that is a list. A list of one line is written in square brackets or with a space after each
+ * comma, so the commas of a command make no list. A placeholder is never a list. */
 export function listItems(one: Definition): string[] {
   const first = one.entries[0]
   if (!isValue(one) || isPlaceholder(one)) return []
   if (first.items.length) return first.items
-  const items = first.text.replace(/^\[+/, '').replace(/\]+$/, '').split(',').map(trim)
-  const isList = !first.text.includes('`') && (items.length > 1 || first.text.startsWith('['))
-  return items.filter((item) => isList && item)
+  const inside = /^\[(.*)\]$/s.exec(first.text)?.[1]
+  const isList = !first.text.includes('`') && (inside !== undefined || /^[^,]+(?:, [^,]*)+,?$/.test(first.text))
+  return (inside ?? first.text).split(',').map(trim).filter((item) => isList && item)
 }
 
 /** Says whether it holds statements of its own: a tag, a value, or a condition with a block under it, also when they are

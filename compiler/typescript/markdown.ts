@@ -5,7 +5,8 @@ const INDENT = ' '.repeat(4)
 /** A line of the output with its list. A note also holds the place of the meaning it belongs to. */
 export type Line = { text: string; items: string[]; place?: string }
 
-export type Step = { text: string; notes: Line[]; steps: Step[]; isCondition?: boolean }
+/** With `asWritten` the text keeps a small letter at the beginning. */
+export type Step = { text: string; notes: Line[]; steps: Step[]; isCondition?: boolean; asWritten?: boolean }
 
 /** One line is written as a paragraph with its list under it, and several lines as a list. */
 export function text(lines: Line[]): string {
@@ -38,7 +39,7 @@ const bullets = (lines: Line[], indent: string): string[] =>
 
 const numbered = (found: Step[], indent: string): string[] =>
   found.map(onOneLine).flatMap((step, index) => [
-    `${indent}${index + 1}. ${firstLetter(ended(step.text), upper)}`,
+    `${indent}${index + 1}. ${step.asWritten ? ended(step.text) : firstLetter(ended(step.text), upper)}`,
     ...bullets(step.notes, indent + INDENT),
     ...numbered(step.steps, indent + INDENT),
   ])
@@ -48,5 +49,5 @@ function onOneLine(step: Step): Step {
   if (!step.isCondition) return step
   const [single, ...others] = step.steps
   if (!single || others.length || single.isCondition) return { ...step, text: `${step.text}:` }
-  return { ...single, text: `${step.text}: ${single.text}`, notes: [...step.notes, ...single.notes] }
+  return { ...single, text: `${step.text}: ${single.text}`, notes: [...step.notes, ...single.notes], asWritten: false }
 }

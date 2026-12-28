@@ -4,7 +4,8 @@ import type { Conflict, Meaning, NameTable } from './nodes.ts'
 
 /** `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what has
  * been set so far. `inside` lists the definitions and processes the text is written in, the closest one first. In a
- * scope with `onlyAsWritten`, a name is found only in brackets or with an underscore. */
+ * scope with `onlyAsWritten`, a name is found only in brackets or with an underscore. `inCondition` says that the text
+ * is part of a condition. */
 export class Scope {
   names: NameTable
   outer?: Scope
@@ -12,6 +13,7 @@ export class Scope {
   brought: NameTable = new Map()
   variables: NameTable = new Map()
   onlyAsWritten = false
+  inCondition = false
 
   constructor(names: NameTable, outer?: Scope, inside: Meaning[] = []) {
     this.names = names
@@ -23,7 +25,14 @@ export class Scope {
   enter(meaning: Meaning, names: NameTable): Scope {
     const inner = new Scope(new Map(names), this, [meaning, ...this.inside])
     inner.variables = new Map(this.variables)
+    inner.inCondition = this.inCondition
     return inner
+  }
+
+  /** The same names, for a text that is part of a condition or for one that isn't. */
+  asCondition(inCondition: boolean): Scope {
+    const same = new Scope(this.names, this.outer, this.inside)
+    return Object.assign(same, { ...this, inCondition })
   }
 
   /** Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay. */
