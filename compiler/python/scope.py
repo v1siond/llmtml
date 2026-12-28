@@ -11,17 +11,20 @@ from nodes import Conflict, Definition, Meaning, Source, Variable, key
 class Scope:
     """`names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what
     has been set so far. `inside` lists the definitions and processes the text is written in, the closest one first.
-    In a scope with `only_as_written`, a name is found only in brackets or with an underscore."""
+    In a scope with `only_as_written`, a name is found only in brackets or with an underscore. `in_condition` says that
+    the text is part of a condition."""
     names: Dict[str, Meaning]
     outer: Optional["Scope"] = None
     inside: Tuple[Meaning, ...] = ()
     brought: Dict[str, Meaning] = field(default_factory=dict)
     variables: Dict[str, Meaning] = field(default_factory=dict)
     only_as_written: bool = False
+    in_condition: bool = False
 
     def enter(self, meaning: Meaning, names: Dict[str, Meaning]) -> "Scope":
         """The scope of a text that is written in another place and used here. The values set so far hold in it too."""
-        return Scope(dict(names), self, (meaning, *self.inside), variables=dict(self.variables))
+        return Scope(dict(names), self, (meaning, *self.inside), variables=dict(self.variables),
+                     in_condition=self.in_condition)
 
     def leave(self, inner: "Scope") -> None:
         """Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay."""

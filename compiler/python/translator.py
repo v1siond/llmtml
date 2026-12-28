@@ -12,7 +12,7 @@ from nodes import LETTER, Definition, Entry, LlmtmlError, Meaning, Node, Source,
 from reader import (assignment, content_lines, has_statements, is_process, is_value, lines_of_text, list_items,
                     only_defines, split_condition, statements, title)
 from scope import Scope
-from wording import Wording, known
+from wording import Wording, begins_with_value, known
 
 STEPS_OPENING = ("Carry out these steps in order. Read the condition of a step first: when it is false, skip the step "
                  "and everything under it. When you can't carry out a step, stop there and report the step and the "
@@ -97,7 +97,7 @@ class Translator:
             return ["Follow every rule below at all times."]
         notes: List[Line] = []
         text = self._wording.phrase("Each of these is <rule>", node, scope, notes)
-        return [text, markdown.as_list(notes)] if notes else [text]
+        return [ended(text), markdown.as_list(notes)] if notes else [ended(text)]
 
     def _steps_section(self, nodes: List[Node], scope: Scope) -> List[str]:
         steps = self._steps(statements(nodes), scope)
@@ -165,21 +165,25 @@ class Translator:
             for part in parts:
                 known(part, node, scope)
             raise LlmtmlError(node, f"{head} holds a variable, and a variable can't be carried out")
-        process, words = leading_process(head, scope) if is_tag else (None, "")
-        if process:
-            return [self._process_with_words(process, words, node, scope)]
+        leading = leading_names(parts, head, scope) if is_tag else []
+        if leading:
+            return [step for one in leading for step in self._with_words(*one, node, scope)]
         notes: List[Line] = []
         text = self._wording.phrase(head, node, scope, notes)
         items = [Line(item) for item in self._wording.items(line, scope, notes)]
-        return [Step(text, items + notes)]
+        return [Step(text, items + notes, as_written=begins_with_value(head, scope))]
 
-    def _process_with_words(self, process: Source, words: str, node: Node, scope: Scope) -> Step:
-        """`<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it."""
+    def _with_words(self, meaning: Meaning, name: str, words: str, node: Node, scope: Scope) -> List[Step]:
+        """`<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it."""
+        if not words:
+            return self._carry_out(meaning, node, scope)
         notes: List[Line] = []
         text = self._wording.phrase(words, node, scope, notes)
-        step = self._carry_out(process, node, scope)[0]
-        opening = f"carry out {title(process)}"
-        return Step(f"{opening} {text}{step.text[len(opening):]}", notes + step.notes, step.steps)
+        steps = self._carry_out(meaning, node, scope)
+        if not isinstance(meaning, Source):
+            return [Step(f"{name.replace('_', ' ')} {text}:", notes, steps)]
+        opening = f"carry out {title(meaning)}"
+        return [Step(f"{opening} {text}{steps[0].text[len(opening):]}", notes + steps[0].notes, steps[0].steps)]
 
     def _add_to(self, name: str, item: str, node: Node, scope: Scope) -> Step:
         notes: List[Line] = []
@@ -198,10 +202,19 @@ class Translator:
         if not is_value(meaning):
             inner = scope.enter(meaning, self._names.own[meaning.node.path])
             steps = self._steps(meaning.entries, inner)
+            self._note_kind(meaning, steps, scope)
             scope.leave(inner)
             return steps
         notes: List[Line] = []
-        return [Step(self._wording.meaning(meaning, node, scope, notes, ends=True), notes)]
+        return [Step(self._wording.meaning(meaning, node, scope, notes, ends=True), notes, as_written=True)]
+
+    def _note_kind(self, action: Definition, steps: List[Step], scope: Scope) -> None:
+        """The kind of an action goes under its first step. An action of one sentence is named by its text."""
+        if not steps:
+            return
+        is_sentence = len(steps) == 1 and not steps[0].steps and ". " not in steps[0].text
+        text = steps[0].text.rstrip(".") if is_sentence else action.name.replace("_", " ")
+        self._wording.note_kind(action, text, scope, steps[0].notes)
 
     def _process_step(self, process: Source, scope: Scope) -> Step:
         """One step that holds the description, the rules and the steps of the process."""
@@ -284,10 +297,19 @@ def check_statement(node: Node) -> None:
         raise LlmtmlError(node, f"'{proposed.group()}' is only proposed in the language, so it has no translation yet")
 
 
-def leading_process(head: str, scope: Scope) -> Tuple[Optional[Source], str]:
-    words = head.split(" ")
+def leading_names(parts: List[str], head: str, scope: Scope) -> List[Tuple[Meaning, str, str]]:
+    """`<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the
+    whole line begins with one."""
+    each = [leading_name(part, scope) for part in parts]
+    return [one for one in (each if all(each) else [leading_name(head, scope)]) if one]
+
+
+def leading_name(text: str, scope: Scope) -> Optional[Tuple[Meaning, str, str]]:
+    """The meaning of the name that a text begins with, the name and the words after it."""
+    words = text.split(" ")
     for count in range(len(words), 0, -1):
-        meaning = scope.find(" ".join(words[:count]))
-        if isinstance(meaning, Source):
-            return meaning, " ".join(words[count:])
-    return None, ""
+        name = " ".join(words[:count])
+        meaning = scope.find(name)
+        if isinstance(meaning, Source) or (isinstance(meaning, Definition) and not is_value(meaning)):
+            return meaning, name, " ".join(words[count:])
+    return None

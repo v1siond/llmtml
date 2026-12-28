@@ -18,10 +18,12 @@ class Line:
 
 @dataclass
 class Step:
+    """With `as_written` the text keeps a small letter at the beginning."""
     text: str
     notes: List[Line] = field(default_factory=list)
     steps: List["Step"] = field(default_factory=list)
     is_condition: bool = False
+    as_written: bool = False
 
 
 def text(lines: List[Line]) -> str:
@@ -59,7 +61,7 @@ def numbered(found: List[Step], indent: str) -> List[str]:
     written: List[str] = []
     for number, step in enumerate(map(on_one_line, found), 1):
         words = ended(step.text)
-        written.append(f"{indent}{number}. {words[:1].upper()}{words[1:]}")
+        written.append(f"{indent}{number}. {words[:1] if step.as_written else words[:1].upper()}{words[1:]}")
         written += bullets(step.notes, indent + INDENT) + numbered(step.steps, indent + INDENT)
     return written
 
@@ -71,4 +73,4 @@ def on_one_line(step: Step) -> Step:
     if len(step.steps) != 1 or step.steps[0].is_condition:
         return replace(step, text=f"{step.text}:")
     single = step.steps[0]
-    return replace(single, text=f"{step.text}: {single.text}", notes=step.notes + single.notes)
+    return replace(single, text=f"{step.text}: {single.text}", notes=step.notes + single.notes, as_written=False)

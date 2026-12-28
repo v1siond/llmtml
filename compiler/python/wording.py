@@ -5,6 +5,7 @@ sentence that fits in the line."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Dict, List, Optional, Tuple
 
 from markdown import Line
@@ -15,6 +16,7 @@ from scope import Scope, is_same, place
 DETERMINERS = any_case("a|an|the|every|each|any|no|this|that|these|those|another|some|my|your|his|her|its|our|their")
 ARTICLE = re.compile(rf"(?:{any_case('an?|the')}) +")
 TRUTH = re.compile(rf"{any_case('true (?:when|if)')} +")
+AND_OR = re.compile(rf"(?<![\w-])(?:{any_case('and|or')})(?![\w-])")
 OPERATOR = re.compile(rf"( *, *| +(?:{any_case('and|or')}) +)")
 NOT = any_case("not")
 SINGLE_WORD = re.compile(rf"(?:{NOT} +)?({LETTER}[\w-]*)")
@@ -43,7 +45,7 @@ class Wording:
             done += text[position:match.start()]
             words = self._replacement(match, node, scope, notes, ends)
             position = match.end() + repeated_noun(words, match)
-            done += words if words == match.group() else sentence_case(words, done)
+            done += words if words == match.group() else fitted_in(words, match, scope)
             match = pattern.search(text, position)
         return done + text[position:]
 
@@ -61,8 +63,9 @@ class Wording:
         after = match.string[match.end():]
         ends = ends and bool(re.fullmatch(r"[ .!?]*", after))
         words = self.meaning(meaning, node, scope, notes, ends)
-        words = words.rstrip(".") if after or not ends else words
-        return after_determiner(found.get("determiner"), words, isinstance(meaning, Definition) and is_value(meaning))
+        is_a_value = isinstance(meaning, Definition) and is_value(meaning)
+        words = words.rstrip(".") if not is_a_value and (after or not ends) else words
+        return after_determiner(found.get("determiner"), words, is_a_value)
 
     def meaning(self, meaning: Meaning, node: Node, scope: Scope, notes: List[Line], ends: bool) -> str:
         """The meaning as part of a sentence. What doesn't fit in the sentence goes to the notes."""
@@ -74,13 +77,16 @@ class Wording:
         inner = scope.enter(meaning, self._own[meaning.node.path])
         first, *others = lines_of_text(meaning.entries)
         if ends and not others and not first.items:
-            return self.phrase(first.text, first.node, inner, notes)
+            words = self.phrase(first.text, first.node, inner, notes)
+            self.note_kind(meaning, words.rstrip("."), scope, notes)
+            return words
         sentence, rest = first_sentence(first.text)
         # The list goes to a note, so the colon that opened it goes too.
         sentence = sentence.rstrip(":") if first.items else sentence
         words = self.phrase(sentence, first.node, inner, notes, ends=False)
         if not is_noted(notes, meaning):
             self._note_rest(meaning, [Entry(first.node, rest, first.items, []), *others], inner, notes)
+        self.note_kind(meaning, words.rstrip("."), scope, notes)
         return words
 
     def value(self, one: Definition, node: Node, scope: Scope, notes: List[Line]) -> List[str]:
@@ -96,10 +102,11 @@ class Wording:
         over = first.text.rstrip(":") if items and first.items else ""
         if not is_noted(notes, one):
             self._note_rest(one, [Entry(first.node, over, [] if items else first.items, []), *others], inner, notes)
-        self._note_kind(one.kind, ", ".join(parts), scope, notes)
+        self.note_kind(one, ", ".join(parts), scope, notes)
         return parts
 
     def _note_rest(self, meaning: Definition, lines: List[Entry], inner: Scope, notes: List[Line]) -> None:
+        inner = replace(inner, in_condition=False)
         for line in lines:
             if not line.text and not line.items:
                 continue
@@ -107,14 +114,19 @@ class Wording:
             items = self.items(line, inner, notes)
             notes.append(Line(f"Note: {words or 'this list goes with it:'}", items, place(meaning)))
 
-    def _note_kind(self, kind: Optional[Definition], words: str, scope: Scope, notes: List[Line]) -> None:
-        if not kind or is_noted(notes, kind):
+    def note_kind(self, one: Definition, words: str, scope: Scope, notes: List[Line]) -> None:
+        """Adds what the kind of a definition says about it. One line says it once for each thing."""
+        kind = one.kind
+        if not kind:
             return
-        inner = scope.enter(kind, self._own[kind.node.path])
+        both = f"{place(one)} is {place(kind)}"
+        if any(note.place == both for note in notes):
+            return
+        inner = replace(scope.enter(kind, self._own[kind.node.path]), in_condition=False)
         lines = lines_of_text(kind.entries)
         whole = " ".join([self.phrase(line.text, line.node, inner, notes) for line in lines])
         items = [item for line in lines for item in self.items(line, inner, notes)]
-        notes.append(Line(f"Note: {words} is {whole}", items, place(kind)))
+        notes.append(Line(f"Note: {words} is {whole}", items, both))
 
     def items(self, entry: Entry, scope: Scope, notes: List[Line]) -> List[str]:
         """The items of the list under a line, with their names replaced."""
@@ -123,6 +135,7 @@ class Wording:
     def condition(self, text: str, node: Node, scope: Scope, notes: List[Line]) -> str:
         """The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a
         statement, such as "this is an order that arrived after closing time"."""
+        scope = replace(scope, in_condition=True)
         word = SINGLE_WORD.fullmatch(text)
         if word and small(word.group(1)) not in PLAIN_CONDITIONS:
             known(word.group(1), node, scope)
@@ -133,24 +146,25 @@ class Wording:
             if index % 2:
                 done += part
                 continue
-            # "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
-            stated = None if after_name else self._stated(part, node, scope, notes)
+            # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when
+            # its meaning is one that can be true.
+            stated = self._stated(part, after_name, node, scope, notes)
             done += self.phrase(part, node, scope, notes, ends=False) if stated is None else stated
-            after_name = stated is None and ends_with_name(part, scope)
+            after_name = after_name if stated is not None else ends_with_name(part, scope)
         return done
 
-    def _stated(self, part: str, node: Node, scope: Scope, notes: List[Line]) -> Optional[str]:
+    def _stated(self, part: str, leans: bool, node: Node, scope: Scope, notes: List[Line]) -> Optional[str]:
         truth = THIS_IS_A.fullmatch(part)
         found = truth or WHOLE_SIDE.fullmatch(part)
         meaning = scope.find(found.group(2)) if found else None
         no = "not " if found and found.group(1) else ""
-        if isinstance(meaning, Variable) and not truth:
+        if isinstance(meaning, Variable) and not truth and not leans:
             return f"{meaning.name} is {no}true"
         if not isinstance(meaning, Definition) or scope.is_own(meaning) or is_value(meaning):
             return None
-        if truth and not TRUTH.match(meaning.entries[0].text):
+        if (truth or leans) and not TRUTH.match(meaning.entries[0].text):
             return None
-        return statement(self.meaning(meaning, node, scope, notes, ends=False).rstrip("."), no)
+        return statement(self.meaning(meaning, node, scope, notes, ends=False).rstrip("."), no, scope)
 
 
 def name_pattern(scope: Scope):
@@ -168,6 +182,37 @@ def known(name: str, node: Node, scope: Scope) -> Meaning:
     if isinstance(meaning, Conflict):
         raise LlmtmlError(node, f"{name} has more than one meaning here, load it in this file: {', '.join(meaning.places)}")
     return meaning
+
+
+def begins_with_value(text: str, scope: Scope) -> bool:
+    """Says whether a line opens with a value, which can be a command or a path and keeps its small letter."""
+    match = name_pattern(scope).match(text)
+    if not match or match.group("determiner"):
+        return False
+    found = match.groupdict()
+    written = found["brackets"] or found.get("name") or found["underscored"]
+    meaning = scope.find(written) if written else None
+    if not isinstance(meaning, Definition) or not is_value(meaning):
+        return False
+    return bool(found["brackets"]) or not (in_path(match, scope) or is_plain_word(meaning, written, scope))
+
+
+def fitted_in(words: str, match, scope: Scope) -> str:
+    """The meaning with the letter and the brackets it needs in its place. A value keeps its first letter."""
+    found = match.groupdict()
+    meaning = scope.find(found["brackets"] or found.get("name") or found.get("underscored"))
+    if found.get("determiner") or not isinstance(meaning, Definition) or not is_value(meaning):
+        words = sentence_case(words, match.string[:match.start()])
+    # In "no guest who eats and pays" the brackets begin after `no`. An article is a part of the meaning.
+    word = found.get("determiner") or "a"
+    begins = 0 if small(word) in ("a", "an") else len(word) + 1
+    return words[:begins] + in_brackets(words[begins:], scope)
+
+
+def in_brackets(words: str, scope: Scope) -> str:
+    """A condition reads another way when a meaning brings its own `and` or `or`, so that meaning stays together."""
+    is_open = scope.in_condition and AND_OR.search(re.sub(r"\([^()]*\)", "", mask_quoted(words)))
+    return f"({words})" if is_open else words
 
 
 def is_plain_word(meaning: Meaning, written: str, scope: Scope) -> bool:
@@ -196,20 +241,19 @@ def check_usable(one: Definition, node: Node, scope: Scope) -> None:
     if scope.is_inside(one):
         raise LlmtmlError(node, f"the definition of {one.name} uses itself")
     if has_statements(one):
-        raise LlmtmlError(node, f"{one.name} holds statements, so it is used only in a tag that holds nothing "
-                                "but names and a condition")
+        raise LlmtmlError(node, f"{one.name} holds statements, so it is used only in a tag that begins with its name")
 
 
 def is_noted(notes: List[Line], meaning: Definition) -> bool:
     return any(note.place == place(meaning) for note in notes)
 
 
-def statement(words: str, no: str) -> str:
+def statement(words: str, no: str, scope: Scope) -> str:
     if TRUTH.match(words):
-        return ("it is not true that " if no else "") + TRUTH.sub("", words, count=1)
+        return ("it is not true that " if no else "") + in_brackets(TRUTH.sub("", words, count=1), scope)
     if ARTICLE.match(words):
-        return f"this is {no}{words[0].lower()}{words[1:]}"
-    return no + words
+        return f"this is {no}{in_brackets(words[0].lower() + words[1:], scope)}"
+    return no + in_brackets(words, scope)
 
 
 def ends_with_name(part: str, scope: Scope) -> bool:
