@@ -81,8 +81,12 @@ defmodule Llmtml.Translator do
 
   defp section(:process, [node], _source, scope, names), do: steps_section(node.children, scope, names)
 
-  defp section(kind, [node], _source, scope, names),
-    do: {content(kind, Reader.content_lines(node), node, scope, names), scope}
+  defp section(kind, [node], source, scope, names) do
+    if kind in [:rule, :exception] and Source.process?(source),
+      do: raise(Error, {node, "<#{node.text}> belongs to a rule, and a process writes its rules under <Process Rules>"})
+
+    {content(kind, Reader.content_lines(node), node, scope, names), scope}
+  end
 
   defp check_outside_process(source, nodes) do
     outside = Enum.find(nodes, &(Source.process?(source) and Node.keyword(&1) not in ["define", "load"]))
@@ -151,8 +155,8 @@ defmodule Llmtml.Translator do
 
   defp statement_line(otherwise, entry, scope, names) do
     {steps, scope} = statement(entry, otherwise || nil, scope, names)
-    last = List.last(steps)
-    {steps, {scope, last != nil and last.condition and last.text != "otherwise"}}
+    {_head, condition} = Reader.split_condition(otherwise || entry.text)
+    {steps, {scope, entry.node.type not in [:plain, :set] and condition != ""}}
   end
 
   defp statement(%{node: %{type: type} = node}, _otherwise, scope, names) when type in [:plain, :set],
@@ -197,8 +201,12 @@ defmodule Llmtml.Translator do
     {if(is_else, do: "otherwise, if #{words}", else: "if #{words}"), notes}
   end
 
-  defp with_opening("", _notes, steps, block),
-    do: List.update_at(steps, -1, &%{&1 | steps: &1.steps ++ block})
+  # An action can end in a condition of its own, and that one doesn't decide about the block.
+  defp with_opening("", _notes, steps, block) do
+    if List.last(steps).condition,
+      do: steps ++ block,
+      else: List.update_at(steps, -1, &%{&1 | steps: &1.steps ++ block})
+  end
 
   defp with_opening(opening, notes, steps, block),
     do: [%{step(opening, notes, steps ++ block) | condition: true}]

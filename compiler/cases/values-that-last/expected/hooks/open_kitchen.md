@@ -13,17 +13,22 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 7. Open the door.
 8. Thank the value of names.
 9. Write the price = cost and tip on the wall.
-10. Wait for the waiter.
+10. Set soup to cold.
+11. Cook the dish of the day.
+12. Wait for the waiter.
     1. If the waiter is ill:
         1. Close the kitchen.
         2. Set spoons to 12.
-11. Polish the value of spoons.
-12. Count the value of spoons.
-13. Write {date} on the menu.
-14. Set date to tomorrow.
-15. Turn the page of the calendar.
-16. Write the value of date on the label.
-17. Carry out Serve.
+13. Polish the value of spoons.
+14. Count the value of spoons.
+15. Write {date} on the menu.
+16. Set date to tomorrow.
+17. Turn the page of the calendar.
+18. Write the value of date on the label.
+19. Set benches to 4.
+20. Open the book.
+21. Lay the value of benches.
+22. Carry out Serve.
     1. Lay the table.
     2. Set forks to 2.
     3. Polish every knife/the value of forks.

@@ -103,7 +103,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 5. A name has one meaning in a file. If you load a second one, you get an error.
 6. In a file of definitions, a name in brackets or with an underscore that the file doesn't have is looked up in the other files of definitions.
 7. A value holds from its line on, for as long as the agent uses the program. `variables.md` says so, and it doesn't matter if the line is inside a block. For us a process or an action that the program carries out is part of the program, so the values it sets hold afterwards too. When we translate a process alone we can't see the order. So it knows every value of the programs that load it, and of the files those programs load from. A file of definitions knows every value of the folder, but only in brackets or with an underscore.
-   When a value and a loaded name are the same word, the last line wins. After `soup = cold`, soup is the value, and after a later `<load soup from shared/food.md>` it has the meaning of the file again. A process that is translated alone uses the loaded one, because it can't see which line comes last.
+   When a value and a loaded name are the same word, the last line wins. After `soup = cold`, soup is the value, and after a later `<load soup from shared/food.md>` it has the meaning of the file again. It's the same when a process that we load brings the name. The value also counts inside the actions and processes that come after it, even when their own file defines that name. A file that is translated alone uses the definition, because it can't see which line comes last.
 
 ### What counts as a name
 
@@ -116,13 +116,13 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 12. An `if` in a value stays where it is. `tries = <load the file, create it with 0 if it doesn't exist>` always loads the file. That's what the example in `variables.md` means.
 13. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
-14. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither.
+14. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither. If the action has no condition on its line, the block always happens, also when the last line of the action has a condition. An `else` needs its `if` in the same block, so it can't answer an `if` that is inside an action.
 15. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
 
 ### Definitions and processes in a line
 
 16. A definition with a tag, with a block under a condition or with a value has steps of its own, also when they are further in, under one of its lines. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
-17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file.
+17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file. A process writes its rules under `<Process Rules>`, so `<rule>` and `<exception>` are errors there.
 18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
 
 ### Lines with no place
