@@ -30,7 +30,7 @@ module Llmtml
 
   # A name that is set while the program runs.
   Variable = Struct.new(:name) do
-    def place = "the variable #{name}"
+    def place = "the variable #{Llmtml.key(name)}"
   end
 
   # A name that two programs give different meanings, so a file they share can't pick one.

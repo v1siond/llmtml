@@ -64,6 +64,9 @@ module Llmtml
     def section(nodes, source, scope)
       kind = nodes.first.content
       return steps_section(nodes.first.children, scope) if kind == :process
+      if %i[rule exception].include?(kind) && source.process?
+        raise Error.new(nodes.first, "<#{nodes.first.text}> belongs to a rule, and a process writes its rules under <Process Rules>")
+      end
       return content(kind, nodes.first, scope) if kind
 
       check_outside_process(source, nodes)
@@ -108,7 +111,8 @@ module Llmtml
         raise Error.new(line.node, "else has no if above it") if other && !after_if
 
         found = statement(line, other && other[1], scope)
-        after_if = found.last&.condition && found.last.text != "otherwise"
+        condition = Reader.split_condition(other ? other[1] : line.text).last
+        after_if = !line.node.value? && condition != ""
         found
       end
     end
@@ -129,6 +133,9 @@ module Llmtml
         raise Error.new(node, "nothing is carried out here, write the instruction before if or under the tag")
       end
       return [Step.new(opening, notes, steps + block, true)] unless opening == ""
+
+      # An action can end in a condition of its own, and that one doesn't decide about the block.
+      return steps + block if steps.last.condition
 
       steps.last.steps += block
       steps

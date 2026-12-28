@@ -9,12 +9,12 @@ module Llmtml
   class Scope
     attr_reader :inside
 
-    def initialize(names, outer: nil, inside: [], only_as_written: false)
+    def initialize(names, outer: nil, inside: [], variables: {}, only_as_written: false)
       @names = names
       @outer = outer
       @inside = inside
       @brought = {}
-      @variables = {}
+      @variables = variables
       @only_as_written = only_as_written
     end
 
@@ -28,15 +28,17 @@ module Llmtml
       Conflict.new([*places, other.place].uniq)
     end
 
-    # The scope of a text that is written in another place and used here.
-    def enter(meaning, names) = Scope.new(names.dup, outer: self, inside: [meaning, *inside])
+    # The scope of a text that is written in another place and used here. The values set so far hold in it too.
+    def enter(meaning, names)
+      Scope.new(names.dup, outer: self, inside: [meaning, *inside], variables: @variables.dup)
+    end
 
     # Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
     def leave(inner) = @variables.update(inner.variables)
 
     # The names of a load statement hold from its line on, also when the name had a value before.
     def load(names, brought)
-      names.each_key { |name| @variables.delete(name) }
+      [*names.keys, *brought.keys].each { |name| @variables.delete(name) }
       @names.update(names)
       @brought.replace(Scope.merge(@brought, brought))
     end
