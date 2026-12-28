@@ -36,3 +36,21 @@ again = attempts
   the shelf with salt,
   the shelf with rice
 ]
+# an action that ends in a condition doesn't decide about the block under it
+<define wash>
+  - wash the plates if they are dirty
+<define greet_back>
+  <if the guest waves>
+    - wave back
+  <else>
+    - smile
+<wash>
+  - put them on the shelf
+- wash
+  - dry the glasses
+<greet_back>
+  - open the door
+<reject and wash>
+  - turn off the tap
+<wash if it is late>
+  - count the plates
