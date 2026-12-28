@@ -1,0 +1,9 @@
+<load reject, warn, close_shop from shared/actions.md>
+<load check_stock from processes>
+<reject>
+<reject and warn>
+<warn, reject and close_shop>
+<check_stock>
+- call the waiter
+<start a second cook>
+- wash, dry and stack the plates

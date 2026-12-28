@@ -1,0 +1,6 @@
+<Rule Name>
+  - Quiet
+<Rule Description>
+  - Ensures that the guests can talk
+<rule>
+  - Speak softly.

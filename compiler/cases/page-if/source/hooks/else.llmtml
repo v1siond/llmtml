@@ -1,0 +1,8 @@
+<if the soup is hot>
+  - serve it
+<else if the soup is warm>
+  - heat it
+  - serve it
+<else>
+  - cook again
+- clean the pan

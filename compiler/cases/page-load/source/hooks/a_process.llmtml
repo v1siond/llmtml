@@ -1,0 +1,2 @@
+<load check_stock from shared/processes>
+<check_stock>

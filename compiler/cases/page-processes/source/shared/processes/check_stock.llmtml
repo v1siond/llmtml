@@ -1,0 +1,11 @@
+<Process Name>
+  - Check Stock
+<Process description>
+  - Counts what is left
+<Process Rules>
+  - The cook executes every statement.
+<load write_down from shared/actions.md>
+<load cook from shared/actions.md>
+<process>
+  - count the boxes
+  <write_down>

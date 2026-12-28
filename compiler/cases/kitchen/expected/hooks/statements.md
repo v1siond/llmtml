@@ -56,7 +56,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     2. Count the plates.
 29. Pay the ten coins.
     - Note: only for a person who prepares orders
-30. Ten coins.
+30. ten coins.
     - Note: only for a person who prepares orders
 31. Set price to ten coins.
     - Note: only for a person who prepares orders

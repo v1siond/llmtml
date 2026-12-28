@@ -1,0 +1,9 @@
+<load check_stock from processes>
+<if the order has no items>
+  - delete the attempts file if it exists
+  <reject>
+  - tell the waiter the reason
+<start a second cook>
+<check_stock>
+<define reject>
+  - the order is sent back to the waiter with the reason

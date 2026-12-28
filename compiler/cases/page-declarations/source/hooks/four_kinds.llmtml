@@ -1,0 +1,7 @@
+<load accept, reject from shared/actions.md>
+<define late_order>
+  - the order arrived after closing time
+attempts = 0
+<reject if late_order>
+<accept>
+- write <attempts> down

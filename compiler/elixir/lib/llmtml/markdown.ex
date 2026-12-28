@@ -35,7 +35,9 @@ defmodule Llmtml.Markdown do
     |> Enum.map(&on_one_line/1)
     |> Enum.with_index(1)
     |> Enum.flat_map(fn {step, number} ->
-      text = step.text |> ended() |> Wording.first_letter(&String.upcase/1)
+      text =
+        if step.as_written, do: ended(step.text), else: step.text |> ended() |> Wording.first_letter(&String.upcase/1)
+
       deeper = indent <> @indent
       ["#{indent}#{number}. #{text}" | bullets(step.notes, deeper)] ++ numbered(step.steps, deeper)
     end)
@@ -43,7 +45,7 @@ defmodule Llmtml.Markdown do
 
   # A condition with one instruction reads as one sentence.
   defp on_one_line(%{condition: true, steps: [%{condition: false} = only]} = step),
-    do: %{only | text: "#{step.text}: #{only.text}", notes: step.notes ++ only.notes}
+    do: %{only | text: "#{step.text}: #{only.text}", notes: step.notes ++ only.notes, as_written: false}
 
   defp on_one_line(%{condition: true} = step), do: %{step | text: "#{step.text}:"}
   defp on_one_line(step), do: step

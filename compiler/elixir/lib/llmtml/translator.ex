@@ -2,8 +2,8 @@ defmodule Llmtml.Translator do
   @moduledoc """
   Translates one file into the text of an instruction file.
 
-  A step is a map with its text, the notes under it, the steps under it and whether it is a condition. A
-  function that reads statements gives back the scope too, because a line can add names for the lines after it.
+  A step is a map with its text, the notes under it, the steps under it, whether it is a condition and whether its
+  text keeps a small letter at the beginning. A function that reads statements gives back the scope too, because a line can add names for the lines after it.
   """
   alias Llmtml.{Definition, Error, Markdown, Names, Node, Reader, Scope, Source, Wording}
 
@@ -118,7 +118,7 @@ defmodule Llmtml.Translator do
 
   defp rule_opening(_meaning, node, scope, names) do
     {text, notes} = Wording.phrase("Each of these is <rule>", node, scope, names, [])
-    if notes == [], do: [text], else: [text, Markdown.list(notes)]
+    if notes == [], do: [Markdown.ended(text)], else: [Markdown.ended(text), Markdown.list(notes)]
   end
 
   defp rule_list(entries, scope, names) do
@@ -217,7 +217,8 @@ defmodule Llmtml.Translator do
   defp with_opening(opening, notes, steps, block),
     do: [%{step(opening, notes, steps ++ block) | condition: true}]
 
-  defp step(text, notes \\ [], steps \\ []), do: %{text: text, notes: notes, steps: steps, condition: false}
+  defp step(text, notes \\ [], steps \\ []),
+    do: %{text: text, notes: notes, steps: steps, condition: false, as_written: false}
 
   # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
   defp head(head, %{node: node} = entry, scope, names) do
@@ -239,32 +240,54 @@ defmodule Llmtml.Translator do
     cond do
       can_run -> carry_out_all(parts, entry.node, scope, names)
       type == :tag and only_words -> refuse(parts, context)
-      type == :tag and leading_process(head, scope) != nil -> process_with_words(head, entry, scope, names)
+      type == :tag -> begins_with_name(leading_names(parts, head, scope), head, entry, scope, names)
       true -> {[in_words(head, entry, scope, names)], scope}
     end
   end
 
-  # `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it.
-  defp process_with_words(head, entry, scope, names) do
-    {process, words} = leading_process(head, scope)
-    {text, notes} = Wording.phrase(words, entry.node, scope, names, [])
-    {[step], scope} = carry_out(process, entry.node, scope, names)
-    title = "carry out #{Source.title(process)}"
-    step = %{step | text: String.replace_prefix(step.text, title, "#{title} #{text}"), notes: notes ++ step.notes}
-    {[step], scope}
+  defp begins_with_name([], head, entry, scope, names), do: {[in_words(head, entry, scope, names)], scope}
+
+  defp begins_with_name(leading, _head, entry, scope, names),
+    do: Enum.flat_map_reduce(leading, scope, &with_words(&1, entry.node, &2, names))
+
+  # `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the
+  # whole line begins with one.
+  defp leading_names(parts, head, scope) do
+    each = Enum.map(parts, &leading_name(&1, scope))
+    if Enum.all?(each), do: each, else: Enum.filter([leading_name(head, scope)], & &1)
   end
 
-  defp leading_process(head, scope) do
-    words = String.split(head, " ")
+  defp leading_name(text, scope) do
+    words = String.split(text, " ")
 
     Enum.find_value(length(words)..1//-1, fn count ->
       {name, others} = Enum.split(words, count)
-      with_words(Scope.find(scope, Enum.join(name, " ")), Enum.join(others, " "))
+      name = Enum.join(name, " ")
+      meaning = Scope.find(scope, name)
+      if carried_out?(meaning), do: {meaning, name, Enum.join(others, " ")}
     end)
   end
 
-  defp with_words(%Source{} = process, words), do: {process, words}
-  defp with_words(_meaning, _words), do: nil
+  defp carried_out?(%Source{}), do: true
+  defp carried_out?(%Definition{} = definition), do: not Definition.value?(definition)
+  defp carried_out?(_meaning), do: false
+
+  # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
+  defp with_words({meaning, _name, ""}, node, scope, names), do: carry_out(meaning, node, scope, names)
+
+  defp with_words({meaning, name, words}, node, scope, names) do
+    {text, notes} = Wording.phrase(words, node, scope, names, [])
+    {steps, scope} = carry_out(meaning, node, scope, names)
+    {[join_words(meaning, name, text, notes, steps)], scope}
+  end
+
+  defp join_words(%Source{} = process, _name, text, notes, [step]) do
+    title = "carry out #{Source.title(process)}"
+    %{step | text: String.replace_prefix(step.text, title, "#{title} #{text}"), notes: notes ++ step.notes}
+  end
+
+  defp join_words(_definition, name, text, notes, steps),
+    do: step("#{String.replace(name, "_", " ")} #{text}:", notes, steps)
 
   defp refuse(parts, {head, entry, scope, _names}) do
     Enum.each(parts, &Wording.known(&1, entry.node, scope))
@@ -274,7 +297,8 @@ defmodule Llmtml.Translator do
   defp in_words(head, entry, scope, names) do
     {text, notes} = Wording.phrase(head, entry.node, scope, names, [])
     {items, notes} = Wording.items(entry, scope, names, notes)
-    step(text, Enum.map(items, &%{text: &1, items: []}) ++ notes)
+    step = step(text, Enum.map(items, &%{text: &1, items: []}) ++ notes)
+    %{step | as_written: Wording.begins_with_value?(head, scope)}
   end
 
   defp add_to({:variable, name}, _written, item, node, scope, names) do
@@ -310,12 +334,21 @@ defmodule Llmtml.Translator do
 
   defp action_steps(definition, scope, names) do
     {steps, inner} = steps(definition.entries, Scope.enter(scope, definition, names.own[definition.node.path]), names)
-    {steps, Scope.leave(scope, inner)}
+    {note_kind(steps, definition, scope, names), Scope.leave(scope, inner)}
+  end
+
+  # The kind of an action goes under its first step. An action of one sentence is named by its text.
+  defp note_kind([], _definition, _scope, _names), do: []
+
+  defp note_kind([first | others], definition, scope, names) do
+    is_sentence = others == [] and first.steps == [] and not String.contains?(first.text, ". ")
+    text = if is_sentence, do: String.trim_trailing(first.text, "."), else: String.replace(definition.name, "_", " ")
+    [%{first | notes: Wording.note_kind(definition, text, scope, names, first.notes)} | others]
   end
 
   defp value_step(definition, node, scope, names) do
     {text, notes} = Wording.meaning(definition, node, scope, names, [], true)
-    [step(text, notes)]
+    [%{step(text, notes) | as_written: true}]
   end
 
   # One step that holds the description, the rules and the steps of the process.

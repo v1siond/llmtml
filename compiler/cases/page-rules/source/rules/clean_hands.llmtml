@@ -1,0 +1,10 @@
+<load rule from llmtml/concepts.md>
+<Rule Name>
+  - Clean Hands
+<Rule Description>
+  - Ensures that no dish is touched with dirty hands
+<rule>
+  - Wash your hands before you touch any ingredient of an order.
+  - Dry them if they are wet.
+<exception>
+  - Washing again is not necessary between two dishes of the same order.

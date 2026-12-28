@@ -1,0 +1,7 @@
+<if it is late>
+  <load reject from shared/actions.md>
+  <define vip>
+    - a guest with a reservation
+  - lock the door
+- greet the vip
+<reject>

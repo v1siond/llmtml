@@ -1,0 +1,6 @@
+<if the door is open>
+  - close it
+  <if it rains>
+    - mop the floor
+  - light the lamp
+- sit down

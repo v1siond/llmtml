@@ -5,15 +5,28 @@ defmodule Llmtml.Scope do
 
   `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what
   has been set so far. `inside` lists the definitions and processes the text is written in, the closest one first.
-  In a scope with `only_as_written`, a name is found only in brackets or with an underscore.
+  In a scope with `only_as_written`, a name is found only in brackets or with an underscore. `in_condition` says that
+  the text is part of a condition.
   """
   alias Llmtml.{Definition, Node, Source}
 
-  defstruct names: %{}, brought: %{}, variables: %{}, inside: [], outer: nil, only_as_written: false
+  defstruct names: %{},
+            brought: %{},
+            variables: %{},
+            inside: [],
+            outer: nil,
+            only_as_written: false,
+            in_condition: false
 
   @doc "The scope of a text that is written in another place and used here. The values set so far hold in it too."
   def enter(scope, meaning, names),
-    do: %__MODULE__{names: names, variables: scope.variables, inside: [meaning | scope.inside], outer: scope}
+    do: %__MODULE__{
+      names: names,
+      variables: scope.variables,
+      inside: [meaning | scope.inside],
+      outer: scope,
+      in_condition: scope.in_condition
+    }
 
   @doc """
   Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.

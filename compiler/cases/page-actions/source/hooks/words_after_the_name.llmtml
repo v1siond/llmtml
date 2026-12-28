@@ -1,0 +1,6 @@
+<load reject, close_shop, calm from shared/actions.md>
+<load check_stock from processes>
+<reject the late order>
+<close_shop before the storm if it rains>
+<calm the guest at the door>
+<check_stock for the bar>

@@ -1,0 +1,5 @@
+# the whole line is a comment
+- open the door              # and so is the end of this one
+  # a comment inside a block
+<if it rains>                # here too
+  - close it

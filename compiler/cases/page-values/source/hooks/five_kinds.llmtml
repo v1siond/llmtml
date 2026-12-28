@@ -1,0 +1,10 @@
+place = the long table
+count = 3
+open = true
+closed = false
+guests = [ana,luis]
+bill = <add up the plates>
+<if open>
+  - wave
+<if not closed>
+  - sit down

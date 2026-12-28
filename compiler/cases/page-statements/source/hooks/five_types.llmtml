@@ -1,0 +1,6 @@
+<load accept, reject from shared/actions.md>
+attempts = 0
+<if the order has no items>
+    <reject>
+    - write <attempts> down
+<accept>

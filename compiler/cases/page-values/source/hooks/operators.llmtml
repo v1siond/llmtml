@@ -1,0 +1,12 @@
+<define good_reason>
+  - a reason that the cook accepts
+retries = 0
+more = retries + 1
+less = more - 1
+- stop if retries > 3
+- stop if retries < 3
+- stop if retries >= 3
+- stop if retries <= 3
+- stop if retries == 3
+<if the guest has good_reason?>
+  - bring a new plate

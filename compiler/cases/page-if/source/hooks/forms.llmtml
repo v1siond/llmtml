@@ -1,0 +1,11 @@
+<define send_receipt>
+  - send the receipt
+<define close_order>
+  - close the order
+<if attempts of the guest are over>
+  - say no
+  - close the book
+<send_receipt and close_order if the order is paid and it has no open items>
+- call the waiter if the table is waiting
+<if the order has no items?>
+  - ask again

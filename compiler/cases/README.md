@@ -15,6 +15,8 @@ Start with `example`. It has three files about a bookshop that checks an order. 
 
 `values-that-last` shows that a value set inside a block is still read after it.
 
+The cases that begin with `page-` follow the pages of the language, one folder for each page. We wrote their expected files by hand, and `RULES.md` says which rule each one shows. `rules-together` shows what happens when some of those rules meet in one line.
+
 In the cases with errors, each file of the source has one mistake and is named after it. You can read all the messages together in `printed.txt`.
 
 When we change a rule, we change the expected files here first. Then the tests fail in every language until its compiler follows.

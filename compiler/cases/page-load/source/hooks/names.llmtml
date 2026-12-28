@@ -1,0 +1,3 @@
+<load order_arrived_after_closing_time as late_order, opening_hours from shared/concepts.md>
+- set the late_order aside and read the opening_hours
+- call the cook

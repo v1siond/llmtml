@@ -1,0 +1,4 @@
+<load date, task from shared/words.md>
+retries = 0
+- delete <date>-<task>-retry if exist
+- write {table} on the note of <date>

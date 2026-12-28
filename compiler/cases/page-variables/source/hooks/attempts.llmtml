@@ -1,0 +1,6 @@
+<define reject>
+  - send it back
+attempts = <load the attempts file of the order, create it with 0 if it doesn't exist>
+<if attempts > 3>
+  <reject>
+- increase attempts + 1

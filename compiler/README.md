@@ -86,6 +86,8 @@ The compiler writes `hooks/check_order.md`. After the title, the description and
 | `{name}` | the same text, because the trigger fills it in |
 | a comment | nothing |
 
+When a name is loaded as a thing of a kind, the text of the kind goes under the line as a note.
+
 Some meanings are too long for the middle of a sentence. Then we put the first sentence in place of the name, and the rest goes under the line as a note. We repeat the note every time, because an earlier one can sit under a condition that was false.
 
 We fit the articles to the sentence, so "every late_order" becomes "every order that arrived after closing time", and "the <chairs>" becomes "the value of chairs". The rest of the grammar comes from your definition. If you use a name as a noun, write its definition as a noun.
@@ -107,7 +109,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### What counts as a name
 
-8. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers. A definition of one line without a dash can be a command or a path, so in its text we only replace a name in brackets.
+8. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers. A definition of one line without a dash can be a command or a path. So in its text we only replace a name in brackets, and we copy the rest letter by letter, with its dots, its commas and its small first letter.
 9. We only notice an unknown name when it looks like one. That is a word in brackets, a word with an underscore, a tag made of single words such as `<reject and close_order>`, or one word that is a whole condition, such as `if vegetarian`. `exist` and `exists` are allowed there, because `names.md` writes `if exist`. A tag with several plain words, such as `<ask the guest: why?>`, is an instruction, so a typing mistake inside it goes through.
 10. A word in backticks or inside a path is never a name.
 11. `<load x from y>` is an instruction when y is a word of the program, for example a list of things to load. When y looks like a path, it has to exist.
@@ -118,18 +120,21 @@ The pages of the language don't say what happens in these cases, so we had to ch
 13. An `if` inside quotes or backticks begins no condition. The same goes for an `if` in a rule or a description, because we read those and never carry them out.
 14. An action can have a condition and a block. When the condition is true, the agent does the action and then the block. When it is false, it does neither. If the action has no condition on its line, the block always happens, also when the last line of the action has a condition. An `else` needs its `if` in the same block, so it can't answer an `if` that is inside an action.
 15. A name can be the whole condition. `if late_order` becomes "If this is an order that arrived after closing time". When the meaning begins with "true when", we use what comes after those words.
+16. A meaning can have its own "and" or "or". Inside a condition we put brackets around it, because without them the condition could be read another way. When `busy` is "true when there are ten orders or the cook is alone", `if busy and waiting` becomes "If (there are ten orders or the cook is alone) and a guest is at the door". A word such as "no" or "every" in front of the name stays outside the brackets.
 
 ### Definitions and processes in a line
 
-16. A definition with a tag, with a block under a condition or with a value has steps of its own, also when they are further in, under one of its lines. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
-17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file. A process writes its rules under `<Process Rules>`, so `<rule>` and `<exception>` are errors there.
-18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`. The copy reads its items with the names of the file that defines the list. When a value has more lines or a text over its list, those go under the step as notes.
+17. A tag that begins with the name of an action carries it out, also when more words follow. `<reject the late order>` becomes the step "Reject the late order:" with the text of `reject` under it.
+18. A definition with a tag, with a block under a condition or with a value has steps of its own, also when they are further in, under one of its lines. You use it in a tag that begins with its name. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
+19. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file. A process writes its rules under `<Process Rules>`, so `<rule>` and `<exception>` are errors there.
+20. A definition without a dash is a list when it is in square brackets, or when a space follows each of its commas. So `mint, sage` is a list and `report --columns=name,price` is a command.
+21. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`. The copy reads its items with the names of the file that defines the list. When a value has more lines or a text over its list, those go under the step as notes.
 
 ### Lines with no place
 
-19. Nothing can be written under a load statement or under a line that sets a value. A value can't be written under a line with a dash either, because it would become part of that sentence. Write it in the column of the dash. A list holds only plain lines, and so does a line that continues another one. A list needs an instruction in words above it. Under a condition or a name that is carried out, it is an error. We report anything else there too, because it would disappear.
-20. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
-21. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
+22. Nothing can be written under a load statement or under a line that sets a value. A value can't be written under a line with a dash either, because it would become part of that sentence. Write it in the column of the dash. A list holds only plain lines, and so does a line that continues another one. A list needs an instruction in words above it. Under a condition or a name that is carried out, it is an error. We report anything else there too, because it would disappear.
+23. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
+24. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
 
 ## Letters and spaces
 
@@ -144,6 +149,8 @@ We split the work in three stages. Each one stops the run when it finds mistakes
 The syntax highlight in `vscode/` reads one line at a time and doesn't know what a block or a name is, so we couldn't build on it. We kept its rule for `<` and `>`: with a space on both sides they compare two values.
 
 ## Tests
+
+`RULES.md` lists every rule of the language with the case that shows it.
 
 Our tests run the command on every folder in `compiler/cases`. From `compiler/elixir`:
 

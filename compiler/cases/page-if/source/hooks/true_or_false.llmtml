@@ -1,0 +1,12 @@
+<define busy>
+  - true when there are ten orders or the cook is alone
+<define waiting>
+  - true when a guest is at the door
+<define regular>
+  - a guest who pays and comes often
+- open the back room if busy and waiting
+- open the back room if waiting and not busy
+- open the door if busy
+- open the door if not waiting
+- bring bread if the guest is a regular
+- bring bread if this is a regular or waiting
