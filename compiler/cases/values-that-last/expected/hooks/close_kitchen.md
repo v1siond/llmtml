@@ -13,7 +13,13 @@ Carry out these steps in order. Read the condition of a step first: when it is f
         1. If the waiter is back: set plates to 12.
     2. Write the value of plates in the book.
     3. If one is missing: count plates again.
+    4. If the book is lost: count plates.
+    5. Set spares to count plates.
 4. Put the value of plates on the shelf.
 5. Carry out Order Food.
     1. Buy enough for the value of tables, the value of late_tables and the value of plates.
 6. Order more from the supplier.
+7. Add the value of late_tables spoons of salt to the soup.
+8. Set soup to cold.
+9. Taste the value of soup.
+10. Taste the dish of the day again.

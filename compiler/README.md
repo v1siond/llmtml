@@ -99,10 +99,11 @@ The pages of the language don't say what happens in these cases, so we had to ch
 1. A program and its processes share their names. A process runs inside the program that loads it. It knows what the program loaded, and the program knows what the process loaded, from the line that loads the process. The example in `framework.md` needs both. If two programs give a process two meanings for the same name, using that name is an error.
 2. A definition inside a program holds in the whole file, also above its own line. `declarations.md` wants it above the first use, but the example in `actions.md` writes it below. A loaded name holds only from its load statement on, because `reading.md` says so.
 3. A definition can use the names of its own file even when the program didn't load them. Otherwise a word would stay in the text and nobody would explain it.
-4. A definition or a process can use its own name as an ordinary word. Inside the process `count_plates`, "count plates again" stays as it is. Two definitions that need each other are an error.
+4. A definition or a process can use its own name as an ordinary word. Inside the process `count_plates`, "count plates if one is missing" stays as it is. In a tag the name still means the process, so `<count_plates>` inside itself is an error. Two definitions that need each other are an error.
 5. A name has one meaning in a file. If you load a second one, you get an error.
 6. In a file of definitions, a name in brackets or with an underscore that the file doesn't have is looked up in the other files of definitions.
-7. A value holds from its line on, for as long as the agent uses the program. `variables.md` says so, and it doesn't matter if the line is inside a block. For us a process or an action that the program carries out is part of the program, so the values it sets hold afterwards too. When we translate a process alone we can't see the order. So it knows every value of the programs that load it, and of the files those programs load from.
+7. A value holds from its line on, for as long as the agent uses the program. `variables.md` says so, and it doesn't matter if the line is inside a block. For us a process or an action that the program carries out is part of the program, so the values it sets hold afterwards too. When we translate a process alone we can't see the order. So it knows every value of the programs that load it, and of the files those programs load from. A file of definitions knows every value of the folder, but only in brackets or with an underscore.
+   When a value and a loaded name are the same word, the last line wins. After `soup = cold`, soup is the value, and after a later `<load soup from shared/food.md>` it has the meaning of the file again. A process that is translated alone uses the loaded one, because it can't see which line comes last.
 
 ### What counts as a name
 
@@ -120,13 +121,13 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### Definitions and processes in a line
 
-16. A definition with a tag, with a block under a condition or with a value has steps of its own. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
+16. A definition with a tag, with a block under a condition or with a value has steps of its own, also when they are further in, under one of its lines. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
 17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file.
 18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
 
 ### Lines with no place
 
-19. Nothing can be written under a load statement or under a line that sets a value. A value can't be written under a line with a dash either, because it would become part of that sentence. Write it in the column of the dash. A list holds only plain lines, and so does a line that continues another one. We report anything else there, because it would disappear.
+19. Nothing can be written under a load statement or under a line that sets a value. A value can't be written under a line with a dash either, because it would become part of that sentence. Write it in the column of the dash. A list holds only plain lines, and so does a line that continues another one. A list needs an instruction in words above it. Under a condition or a name that is carried out, it is an error. We report anything else there too, because it would disappear.
 20. A list can begin right under its line, without going further in. It belongs to the line with a dash that begins in the same column.
 21. The proposed constructs are errors for now: `for each`, `repeat`, `return`, `takes` and the map. Their syntax can still change.
 
