@@ -10,3 +10,11 @@
 <reject and call the cook>
 <reject!>
 <close_shop:>
+<reject the bill>
+  - call the waiter
+<close_shop at noon>
+  - go home
+<reject the order and reject the bill>
+<reject the order and close_shop at ten>
+<reject the order and check_stock for the bar>
+<reject and check_stock for the bar>

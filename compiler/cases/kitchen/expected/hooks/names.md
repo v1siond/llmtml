@@ -24,10 +24,10 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 13. Wave goodbye. Write the bill of {table} into the book.
 14. Ask "tell me if it is hot" and run `cook my_file` on food/cook/list.txt.
 15. Choose the person who prepares orders/a helper that brings the plates to the tables of the day.
-16. If it is monday: fill book for the bar:
+16. If it is monday: fill book for the bar, where fill book means this:
     1. Write the bill.
     2. Close the book.
-17. If it is tuesday: fill book for the kitchen:
+17. If it is tuesday: fill book for the kitchen, where fill book means this:
     1. Write the bill.
     2. Close the book.
 18. Begin with a wash with cold water.

@@ -12,3 +12,4 @@ third = <check_stock for the bar>
 fourth = <warn>
 fifth = <count the plates>
 sixth = <warn if the guest waits, or sit down>
+seventh = <close_shop at noon>

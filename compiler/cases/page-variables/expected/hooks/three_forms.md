@@ -6,6 +6,6 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 
 1. Set plates to 12.
 2. Set bill to the result of this: add up the plates.
-3. Do this and keep the result as attempts:
+3. Set attempts to the result of this:
     1. Load the attempts file.
 4. Write the value of plates, the value of bill and the value of attempts down.

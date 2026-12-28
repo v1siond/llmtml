@@ -8,7 +8,5 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 2. A guest who pays and tips and a person who prepares orders eat together.
 3. A guest who comes every week brings a cake.
 4. Set helper to the result of this: a person who prepares orders with the clean apron.
-5. Reject the order:
-    1. Send it back to the waiter.
-6. Close at noon:
-    1. Lock the door.
+5. Reject the order, where reject means: send it back to the waiter.
+6. Close at noon, where close means: lock the door.

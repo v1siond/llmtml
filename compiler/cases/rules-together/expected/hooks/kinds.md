@@ -12,7 +12,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 3. Lock the door.
     - Note: close shop is a job with a name and a day
 4. Turn off the lights.
-5. Close shop before the storm:
+5. Close shop before the storm, where close shop means this:
     1. Lock the door.
         - Note: close shop is a job with a name and a day
     2. Turn off the lights.
@@ -24,3 +24,15 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     - the plates
     - the cups
     - Note: stack is a job with a name and a day
+9. Sweep the stairs, where sweep means: sweep the floor.
+    - Note: sweep the floor is a job with a name and a day
+10. Stack the tray, where stack means this:
+    1. Stack these:
+        - the plates
+        - the cups
+        - Note: stack is a job with a name and a day
+11. Sweep the hall and greet the guest, where:
+    1. Sweep means: sweep the floor.
+        - Note: sweep the floor is a job with a name and a day
+    2. Greet means: say hello. Then smile.
+        - Note: greet is a job with a name and a day
