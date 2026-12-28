@@ -47,3 +47,30 @@ a tool that writes. Hold it upright.
 ## red_pen
 
 `drawer 3`
+
+## cost
+
+- ten coins
+- only for a person who prepares orders
+
+## herbs
+
+- what the garden has today:
+    - a green leaf
+    - mint
+- pick them early
+
+## basil_leaf
+
+a green leaf
+
+## day
+
+- {day}
+    - monday
+    - tuesday
+- the day the kitchen opens
+
+## cheeses
+
+a green leaf, brie
