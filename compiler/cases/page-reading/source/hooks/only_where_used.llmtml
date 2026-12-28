@@ -1,0 +1,5 @@
+<load reject, warn from shared/words.md>
+<define sweep>
+  - sweep the floor
+- say hello
+<sweep>

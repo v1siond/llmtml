@@ -1,0 +1,5 @@
+stock = 2
+<define cook>
+  - a person who prepares orders
+<start a <cook> with <stock> pans>
+- give <stock> pans to the <cook>

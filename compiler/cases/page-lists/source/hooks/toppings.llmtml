@@ -1,0 +1,8 @@
+<define herbs>
+  mint, sage, thyme
+toppings = [cheese,tomato]
+<add to toppings: basil if the order is vegetarian>
+<add to toppings: olives>
+<prepare toppings if not prepared yet>
+- wash the herbs
+mine = herbs

@@ -1,0 +1,13 @@
+<load check_stock from shared/processes>
+<define vip>
+  - a guest who pays double. Ask for the name.
+<define dash_folder>
+  - ../..
+<check_stock for the bar.>
+<check_stock ../..>
+<check_stock .>
+<check_stock <dash_folder>>
+<check_stock for the vip>
+total = <check_stock ../..>
+<check_stock ../.. if it is late>
+<check_stock shared/>

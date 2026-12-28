@@ -1,0 +1,6 @@
+<load late_order, reject, menu_writer_v2 from shared/words.md>
+<load rule from llmtml/concepts.md>
+- use model <menu_writer_v2> to write the menu
+<if the order is a late_order>
+  <reject>
+- follow every rule

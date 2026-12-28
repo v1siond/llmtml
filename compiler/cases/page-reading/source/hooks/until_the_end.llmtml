@@ -1,0 +1,6 @@
+<if it is monday>
+  tables = 3
+- count <tables>
+<if it rains>
+  - close <tables>
+- go home with <tables>

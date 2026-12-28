@@ -1,0 +1,2 @@
+hooks/keyword_as_name.llmtml:1: 'if late' begins with a keyword of the language, so it can't be a name
+hooks/letter_first.llmtml:1: '2nd_table' can't be a name, a name begins with a letter and holds letters, digits, _ and -

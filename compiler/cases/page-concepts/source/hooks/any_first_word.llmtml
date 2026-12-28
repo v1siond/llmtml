@@ -1,0 +1,20 @@
+<define regulars>
+  - guests who come every week
+<define kitchen_staff>
+  - everybody who works in the kitchen
+<define owner>
+  - the person who pays the rent
+<define slop>
+  - text that a machine wrote. Nobody read it.
+<define rules>
+  - no shoes
+  - no phones
+<regulars get a free coffee>
+<kitchen_staff and regulars eat together>
+<owner, kitchen_staff and regulars eat together.>
+<slop goes back to the writer>
+<slop and regulars stay out>
+<rules hang on the wall>
+<owner brings a cake if it is late>
+text = <slop from the last draft>
+helpers = regulars

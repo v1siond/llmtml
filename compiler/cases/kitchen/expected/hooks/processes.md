@@ -21,6 +21,6 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 3. Carry out Close Day. Ends the day.
     1. Turn off the lights.
 4. Never repeat the process Close Day (processes/night.md) on a monday.
-5. Do this and keep the result as total:
+5. Set total to the result of this:
     1. Carry out Close Day. Ends the day.
         1. Turn off the lights.

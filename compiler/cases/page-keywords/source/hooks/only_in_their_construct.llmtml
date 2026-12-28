@@ -1,0 +1,12 @@
+<define rule_book>
+  - the book by the door
+<define exception_list>
+  - the list on the wall
+<define from_scratch>
+  - without a tin
+<define as_usual>
+  - the way we always do it
+- read the rule_book and the exception_list
+- cook from_scratch, as_usual
+- work as a cook from monday
+<start as a waiter from today>

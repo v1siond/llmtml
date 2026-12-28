@@ -6,6 +6,13 @@ defmodule Llmtml.CasesTest do
   use ExUnit.Case
 
   @cases Path.expand("../../cases", __DIR__)
+  @moduletag timeout: 300_000
+
+  # A test that is stopped halfway stays in the folder of its case, and the next one would write its files there.
+  setup do
+    folder = File.cwd!()
+    on_exit(fn -> File.cd!(folder) end)
+  end
 
   for name <- @cases |> File.ls!() |> Enum.sort(), File.dir?(Path.join(@cases, name)) do
     @tag :tmp_dir

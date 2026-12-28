@@ -1,0 +1,3 @@
+<load rule from llmtml/concepts.md>
+<load opening_hours from shared_folder_path/concepts.md>
+- follow the rule about the opening_hours

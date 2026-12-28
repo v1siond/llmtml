@@ -147,7 +147,8 @@ defmodule Llmtml.Reader do
     %Definition{name: name, node: node, entries: entries(node)}
   end
 
-  defp check_name(name, node) do
+  @doc "Stops at a name that the language doesn't allow, wherever a line introduces it."
+  def check_name(name, node) do
     unless name =~ ~r/^\p{L}[\p{L}\p{N}_ -]*$/u do
       raise Error, {node, "'#{name}' can't be a name, a name begins with a letter and holds letters, digits, _ and -"}
     end
@@ -186,11 +187,11 @@ defmodule Llmtml.Reader do
   def lines_of_text(entries),
     do: Enum.flat_map(entries, &[%{&1 | children: []} | lines_of_text(statements(&1.children))])
 
-  @doc "The lines under a tag that holds text, such as a description or a rule."
+  @doc "The lines under a tag that holds text, such as a description or a rule. Each one begins with a dash."
   def content_lines(node) do
     lines = node |> entries() |> lines_of_text()
-    tag = Enum.find(lines, &(&1.node.type == :tag))
-    if tag, do: raise(Error, {tag.node, "<#{node.text}> holds text, and every line of it begins with a dash"})
+    other = Enum.find(lines, &(&1.node.type != :dash))
+    if other, do: raise(Error, {other.node, "<#{node.text}> holds text, and every line of it begins with a dash"})
     lines
   end
 
@@ -258,9 +259,12 @@ defmodule Llmtml.Reader do
   defp split_at([{start, length}], text) do
     condition = binary_part(text, start + length, byte_size(text) - start - length)
 
-    {text |> binary_part(0, start) |> String.trim(" "),
-     condition |> String.trim(" ") |> String.replace(~r/[ ?:]+$/, "")}
+    {text |> binary_part(0, start) |> String.trim(" ") |> String.replace(~r/[ ,]+$/, ""),
+     condition |> String.trim(" ") |> String.replace(~r/[ ?:]+$/, "") |> without_stop()}
   end
+
+  @doc "The text without the mark that ends a sentence. The dots of a path stay."
+  def without_stop(text), do: String.replace(text, ~r/(?:#{Node.full_stop()}|!)+$/u, "")
 
   @doc "The text with everything in quotes or backticks covered, at the same positions."
   def mask_quoted(text), do: Regex.replace(~r/"[^"]*"|`[^`]*`/, text, &String.duplicate(".", byte_size(&1)))

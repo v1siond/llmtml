@@ -1,0 +1,10 @@
+<load shop_folder, here, stage, tests, price, report from shared/words.md>
+- go to <shop_folder> and open the door
+- run <stage> before the commit
+- copy the menu from <here> to the wall
+- write the menu if <shop_folder> exists
+<tests>
+- <tests> twice
+- wait. <tests> again
+- run <report> now
+command = report

@@ -1,0 +1,12 @@
+<define late>
+  - an order that arrived late.
+<define vip>
+  - a guest who pays double. Ask for the name.
+<define reject>
+  - send it back
+<define accept>
+  - take it
+<reject the late and accept the vip>
+<accept the vip>
+answer = <accept the vip>
+<accept the vip and call the cook>

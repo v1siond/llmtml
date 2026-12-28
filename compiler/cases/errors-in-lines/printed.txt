@@ -8,6 +8,7 @@ keyword.llmtml:1: 'start' begins with a keyword of the language, so it can't be 
 latin.md: the file is not UTF-8 text
 list_after_value.llmtml:4: nothing can be written under a line that sets a value
 name.llmtml:1: '2nd' can't be a name, a name begins with a letter and holds letters, digits, _ and -
+no_dash.llmtml:2: <Hook Name> holds text, and every line of it begins with a dash
 no_process.llmtml:3: <process> has nothing written under it
 no_title.llmtml:1: <Process Name> has nothing written under it
 number_sign.llmtml:1: 'ⅷ_table' can't be a name, a name begins with a letter and holds letters, digits, _ and -

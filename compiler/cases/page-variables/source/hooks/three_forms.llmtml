@@ -1,0 +1,6 @@
+<define load_attempts>
+  - load the attempts file
+plates = 12
+bill = <add up the plates>
+attempts = load_attempts
+- write <plates>, <bill> and <attempts> down

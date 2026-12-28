@@ -1,0 +1,12 @@
+<load reject, close_shop from shared/actions.md>
+<load check_stock from processes>
+<reject if the order has no items>
+<close_shop if it is late>
+<check_stock if the order has items>
+- call the waiter if the table is waiting
+<start a second cook if the table is long>
+<reject and close_shop, if nobody pays>
+- write it down, if the pen works
+- call the cook if the pan is hot.
+- close_shop.
+- open the file if you are in ../..

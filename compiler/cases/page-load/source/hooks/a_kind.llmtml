@@ -1,0 +1,7 @@
+<load text_model from shared/models.md>
+<load text_model menu_writer, text_model letter_writer, text_model bill_writer from shared/models.md>
+- use <menu_writer> to write the menu
+- use <letter_writer> for the letter and <bill_writer> for the bill
+<menu_writer>
+<letter_writer if a letter is missing>
+writer = bill_writer

@@ -9,7 +9,10 @@ defmodule Llmtml.Definition do
 
   def placeholder?(%{entries: [first | _]}), do: first.text =~ ~r/^\{[^{}]*\}$/
 
-  @doc "The items of a value that is a list, however the list is written. A placeholder is never a list."
+  @doc """
+  The items of a value that is a list. A list of one line is written in square brackets or with a space after each
+  comma, so the commas of a command make no list. A placeholder is never a list.
+  """
   def list_items(%{entries: [first | _]} = definition),
     do: list_items(first, value?(definition) and not placeholder?(definition))
 
@@ -17,8 +20,9 @@ defmodule Llmtml.Definition do
   defp list_items(%{items: [_ | _] = items}, true), do: items
 
   defp list_items(%{text: text}, true) do
-    items = text |> String.trim_leading("[") |> String.trim_trailing("]") |> String.split(",") |> Enum.map(&trim/1)
-    is_list = not String.contains?(text, "`") and (length(items) > 1 or String.starts_with?(text, "["))
+    [_, inside] = Regex.run(~r/^\[(.*)\]$/, text) || [nil, nil]
+    is_list = not String.contains?(text, "`") and (inside != nil or text =~ ~r/^[^,]+(?:, [^,]*)+,?$/)
+    items = (inside || text) |> String.split(",") |> Enum.map(&trim/1)
     Enum.filter(items, fn item -> is_list and item != "" end)
   end
 

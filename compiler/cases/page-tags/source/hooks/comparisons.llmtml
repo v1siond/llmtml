@@ -1,0 +1,6 @@
+stock = 2
+<if stock < 3>
+  - order more from the supplier
+<if stock > 5 and stock < 9>
+  - rest
+- wave if stock >= 9

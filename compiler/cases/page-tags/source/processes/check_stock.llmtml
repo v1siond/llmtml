@@ -1,0 +1,7 @@
+<Process Name>
+  - Check Stock
+<Process Rules>
+  - The cook executes every statement.
+  - The waiter answers the questions of the cook.
+<process>
+  - count the boxes

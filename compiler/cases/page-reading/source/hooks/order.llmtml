@@ -1,0 +1,5 @@
+- open the door
+- light the oven
+<if the oven is cold>
+  - wait
+- cook

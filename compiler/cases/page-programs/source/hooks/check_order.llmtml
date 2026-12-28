@@ -1,0 +1,8 @@
+<Hook Name>
+  - check order
+<hook description>
+  - Runs before an order is sent to the kitchen
+<load accept, reject from shared/actions.md>
+<if the order has no items>
+  <reject>
+<accept>

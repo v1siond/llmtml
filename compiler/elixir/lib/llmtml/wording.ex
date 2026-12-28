@@ -18,6 +18,7 @@ defmodule Llmtml.Wording do
   @a Node.any_case("an?")
   @vowel Node.any_case("a|e|i|o|u")
   @letter "\\p{L}\\p{N}_"
+  @groups [0, "code", "determiner", "brackets", "name", "underscored"]
   # One word that follows `if` and is no name. The page on names writes `if exist`.
   @plain_conditions ["exist", "exists"]
 
@@ -61,33 +62,49 @@ defmodule Llmtml.Wording do
   end
 
   defp replace_from(position, done, notes, context) do
-    groups = [0, "code", "determiner", "brackets", "name", "underscored"]
-    found = Regex.run(context.pattern, context.text, offset: position, return: :index, capture: groups)
+    found = Regex.run(context.pattern, context.text, offset: position, return: :index, capture: @groups)
     replace_match(found, position, done, notes, context)
   end
 
   defp replace_match(nil, position, done, notes, context), do: {done <> from(context.text, position), notes}
 
-  defp replace_match([{start, length} | groups], position, done, notes, context) do
+  defp replace_match([{start, length} | _] = found, position, done, notes, context) do
+    match = match_of(found, context.text)
     done = done <> binary_part(context.text, position, start - position)
-    written = binary_part(context.text, start, length)
-    after_match = from(context.text, start + length)
-    [code, determiner, brackets, name, underscored] = Enum.map(groups, &part(context.text, &1))
+    {text, notes} = if match.code, do: {match.whole, notes}, else: replacement(match, notes, context)
+    skipped = repeated_noun(text, match) + extra_stop(text, match.after)
+    replace_from(start + length + skipped, done <> fitted_in(text, match, context.scope), notes, context)
+  end
 
-    match = %{
-      whole: written,
+  defp match_of([{start, length} | groups], text) do
+    [code, determiner, brackets, name, underscored] = Enum.map(groups, &part(text, &1))
+
+    %{
+      whole: binary_part(text, start, length),
+      code: code,
       determiner: determiner,
       brackets: brackets,
       word: brackets || name || underscored,
-      before: binary_part(context.text, 0, start),
-      after: after_match
+      before: binary_part(text, 0, start),
+      after: from(text, start + length)
     }
-
-    {text, notes} = if code, do: {written, notes}, else: replacement(match, notes, context)
-    skipped = repeated_noun(text, match)
-    done = done <> if text == written, do: text, else: sentence_case(text, done)
-    replace_from(start + length + skipped, done, notes, context)
   end
+
+  # The meaning with the letter and the brackets it needs in its place. A value keeps its first letter.
+  defp fitted_in(text, %{whole: text}, _scope), do: text
+
+  defp fitted_in(text, match, scope) do
+    is_value = is_nil(match.determiner) and value?(Scope.find(scope, match.word))
+    text = if is_value, do: text, else: sentence_case(text, match.before)
+    {word, meaning} = text |> String.split_at(kept_outside(match.determiner))
+    word <> in_brackets(meaning, scope)
+  end
+
+  # In "no guest who eats and pays" the brackets begin after `no`. An article is a part of the meaning.
+  defp kept_outside(nil), do: 0
+
+  defp kept_outside(determiner),
+    do: if(Node.small(determiner) in ["a", "an"], do: 0, else: String.length(determiner) + 1)
 
   defp from(text, position), do: binary_part(text, position, byte_size(text) - position)
 
@@ -115,12 +132,38 @@ defmodule Llmtml.Wording do
   defp replace_name(meaning, match, notes, context) do
     ends = context.ends and match.after =~ ~r/^[ .!?]*$/
     {text, notes} = meaning(meaning, context.node, context.scope, context.names, notes, ends)
-    text = if match.after != "" or not ends, do: String.trim_trailing(text, "."), else: text
-    {after_determiner(match.determiner, text, value?(meaning)), notes}
+    is_value = value?(meaning)
+    text = if is_value or (match.after == "" and ends), do: text, else: Node.without_full_stop(text)
+    {after_determiner(match.determiner, text, is_value), notes}
   end
 
   defp value?(%Definition{} = definition), do: Definition.value?(definition)
   defp value?(_process), do: false
+
+  @doc "Says whether a line opens with a value, which can be a command or a path and keeps its small letter."
+  def begins_with_value?(text, scope) do
+    case Regex.run(pattern(scope, false), text, return: :index, capture: @groups) do
+      [{0, _length} | _] = found -> found |> match_of(text) |> put_as_value?(scope)
+      _ -> false
+    end
+  end
+
+  defp put_as_value?(%{code: nil, determiner: nil} = match, scope) do
+    meaning = Scope.find(scope, match.word)
+
+    value?(meaning) and
+      (match.brackets != nil or not (in_path?(match, scope) or plain_word?(meaning, match.word, scope)))
+  end
+
+  defp put_as_value?(_match, _scope), do: false
+
+  # A condition reads another way when a meaning brings its own `and` or `or`, so that meaning stays together.
+  defp in_brackets(text, %{in_condition: false}), do: text
+
+  defp in_brackets(text, _scope) do
+    open = Regex.replace(~r/\([^()]*\)/, Reader.mask_quoted(text), "")
+    if open =~ ~r/(?<![#{@letter}-])(?:#{@and_or})(?![#{@letter}-])/u, do: "(#{text})", else: text
+  end
 
   # A variable keeps its name, a placeholder is used in brackets or with its underscore, and a definition or
   # a process may use its own name as an ordinary word.
@@ -164,7 +207,8 @@ defmodule Llmtml.Wording do
     definition = %{definition | entries: Reader.lines_of_text(definition.entries)}
     [first | others] = definition.entries
     is_whole = ends and others == [] and first.items == []
-    fitted(if(is_whole, do: :whole, else: :first_sentence), definition, inner, names, notes)
+    {text, notes} = fitted(if(is_whole, do: :whole, else: :first_sentence), definition, inner, names, notes)
+    {text, note_kind(definition, Node.without_full_stop(text), scope, names, notes)}
   end
 
   defp check_usable(definition, node, scope) do
@@ -172,8 +216,7 @@ defmodule Llmtml.Wording do
 
     if Definition.statements?(definition) do
       raise Error,
-            {node,
-             "#{definition.name} holds statements, so it is used only in a tag that holds nothing but names and a condition"}
+            {node, "#{definition.name} holds statements, so it is used only in a tag that begins with its name"}
     end
   end
 
@@ -186,7 +229,7 @@ defmodule Llmtml.Wording do
     {parts, notes} = parts(items, first, inner, names, notes)
     kept = Enum.reject([beside(items, first) | others], &(&1.text == "" and &1.items == []))
     notes = if noted?(notes, definition), do: notes, else: note_lines(kept, definition, inner, names, notes)
-    {parts, note_kind(definition.kind, Enum.join(parts, ", "), scope, names, notes)}
+    {parts, note_kind(definition, Enum.join(parts, ", "), scope, names, notes)}
   end
 
   defp parts([], first, inner, names, notes) do
@@ -224,6 +267,8 @@ defmodule Llmtml.Wording do
   end
 
   defp note_lines(lines, definition, inner, names, notes) do
+    inner = %{inner | in_condition: false}
+
     Enum.reduce(lines, notes, fn entry, notes ->
       {text, notes} = phrase(entry.text, entry.node, inner, names, notes)
       {items, notes} = items(entry, inner, names, notes)
@@ -232,22 +277,23 @@ defmodule Llmtml.Wording do
     end)
   end
 
-  defp note_kind(nil, _text, _scope, _names, notes), do: notes
+  @doc "The notes with what the kind of a definition says about it. One line says it once for each thing."
+  def note_kind(%{kind: nil}, _text, _scope, _names, notes), do: notes
 
-  defp note_kind(kind, text, scope, names, notes) do
-    if noted?(notes, kind),
-      do: notes,
-      else: add_kind(kind, text, Scope.enter(scope, kind, names.own[kind.node.path]), names, notes)
+  def note_kind(%{kind: kind} = definition, text, scope, names, notes) do
+    place = "#{Scope.place(definition)} is #{Scope.place(kind)}"
+    inner = %{Scope.enter(scope, kind, names.own[kind.node.path]) | in_condition: false}
+    if Enum.any?(notes, &(&1[:place] == place)), do: notes, else: add_kind(kind, text, place, inner, names, notes)
   end
 
-  defp add_kind(kind, text, inner, names, notes) do
+  defp add_kind(kind, text, place, inner, names, notes) do
     entries = Reader.lines_of_text(kind.entries)
     {texts, notes} = Enum.map_reduce(entries, notes, &phrase(&1.text, &1.node, inner, names, &2))
     {items, notes} = Enum.map_reduce(entries, notes, &items(&1, inner, names, &2))
-    notes ++ [%{text: "Note: #{text} is #{Enum.join(texts, " ")}", items: Enum.concat(items), place: Scope.place(kind)}]
+    notes ++ [%{text: "Note: #{text} is #{Enum.join(texts, " ")}", items: Enum.concat(items), place: place}]
   end
 
-  defp noted?(notes, definition), do: Enum.any?(notes, &(&1.place == Scope.place(definition)))
+  defp noted?(notes, definition), do: Enum.any?(notes, &(&1[:place] == Scope.place(definition)))
 
   @doc "The items of the list under a line, with their names replaced."
   def items(entry, scope, names, notes),
@@ -258,15 +304,19 @@ defmodule Llmtml.Wording do
   statement, such as "this is an order that arrived after closing time".
   """
   def condition(text, node, scope, names, notes) do
+    scope = %{scope | in_condition: true}
     check_single_word(Regex.run(~r/^(?:#{@not_word} +)?(\p{L}[\p{L}\p{N}_-]*)$/u, text), node, scope)
-    parts = Regex.split(~r/ *, *| +(?:#{@and_or}) +/, Reader.mask_quoted(text), include_captures: true)
+
+    parts =
+      Regex.split(~r/ *, *(?:(?:#{@and_or}) +)?| +(?:#{@and_or}) +/, Reader.mask_quoted(text), include_captures: true)
 
     {words, {notes, _before, _position}} =
       parts
       |> Enum.with_index()
       |> Enum.map_reduce({notes, :other, 0}, fn {part, index}, {notes, before, position} ->
         written = binary_part(text, position, byte_size(part))
-        {words, notes, before} = side(rem(index, 2), written, before, node, scope, names, notes)
+        place = %{leans: before == :ends_with_name, goes_on: index < length(parts) - 1}
+        {words, notes, before} = side(rem(index, 2), written, before, place, node, scope, names, notes)
         {words, {notes, before, position + byte_size(part)}}
       end)
 
@@ -279,15 +329,14 @@ defmodule Llmtml.Wording do
 
   defp check_single_word(nil, _node, _scope), do: :ok
 
-  defp side(1, operator, before, _node, _scope, _names, notes), do: {operator, notes, before}
+  defp side(1, operator, before, _place, _node, _scope, _names, notes), do: {operator, notes, before}
 
-  # "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
-  defp side(0, part, :ends_with_name, node, scope, names, notes), do: worded(part, node, scope, names, notes)
-
-  defp side(0, part, :other, node, scope, names, notes) do
-    case stated(part, node, scope, names, notes) do
+  # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
+  # meaning is one that can be true.
+  defp side(0, part, before, place, node, scope, names, notes) do
+    case stated(part, place, node, scope, names, notes) do
       nil -> worded(part, node, scope, names, notes)
-      {words, notes} -> {words, notes, :other}
+      {words, notes} -> {words, notes, before}
     end
   end
 
@@ -296,37 +345,44 @@ defmodule Llmtml.Wording do
     {words, notes, if(ends_with_name?(part, scope), do: :ends_with_name, else: :other)}
   end
 
-  defp stated(part, node, scope, names, notes) do
+  defp stated(part, place, node, scope, names, notes) do
     truth = Regex.run(~r/^ *#{@this_is} +(#{@not_word} +)?#{@a} +(\p{L}[\p{L}\p{N}_ -]*)$/u, part)
     bare = Regex.run(~r/^ *(#{@not_word} +)?<?(\p{L}[\p{L}\p{N}_ -]*?)>? *$/u, part)
     [_, no, name] = truth || bare || [nil, "", ""]
     no = if no == "", do: "", else: "not "
-    stated(Scope.find(scope, name), truth != nil, no, {node, scope, names, notes})
+    stated(Scope.find(scope, name), place.leans or truth != nil, {no, place.goes_on}, {node, scope, names, notes})
   end
 
-  defp stated({:variable, name}, false, no, {_node, _scope, _names, notes}), do: {"#{name} is #{no}true", notes}
+  defp stated({:variable, name}, false, {no, _goes_on}, {_node, _scope, _names, notes}),
+    do: {"#{name} is #{no}true", notes}
 
   defp stated(%Definition{entries: [first | _]} = definition, is_truth, no, {node, scope, names, notes}) do
     if not Scope.own?(scope, definition) and not Definition.value?(definition) and (not is_truth or truth?(first.text)) do
       {text, notes} = meaning(definition, node, scope, names, notes, false)
-      {statement(String.trim_trailing(text, "."), no), notes}
+      {statement(Node.without_full_stop(text), no, scope), notes}
     end
   end
 
   defp stated(_meaning, _is_truth, _no, _context), do: nil
 
-  defp statement(text, no) do
+  defp statement(text, {no, goes_on}, scope) do
     cond do
       truth?(text) ->
-        if(no == "", do: "", else: "it is not true that ") <> Regex.replace(~r/^#{@true_when} +/, text, "")
+        said = in_brackets(Regex.replace(~r/^#{@true_when} +/, text, ""), scope)
+        denied(no != "", goes_on, said)
 
       article?(text) ->
-        "this is #{no}#{first_letter(text, &String.downcase/1)}"
+        "this is #{no}#{text |> first_letter(&String.downcase/1) |> in_brackets(scope)}"
 
       true ->
-        no <> text
+        no <> in_brackets(text, scope)
     end
   end
+
+  # What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
+  defp denied(false, _goes_on, said), do: said
+  defp denied(true, false, said), do: "it is not true that #{said}"
+  defp denied(true, true, said), do: "(it is not true that #{said})"
 
   defp ends_with_name?(part, scope) do
     words = part |> String.trim(" ") |> String.split(" ")
@@ -342,6 +398,17 @@ defmodule Llmtml.Wording do
     do: raise(Error, {node, "#{name} has more than one meaning here, load it in this file: #{Enum.join(places, ", ")}"})
 
   defp checked(meaning, _name, _node), do: meaning
+
+  @doc "Says whether a definition is a concept that a value can hold: a thing, or something that is true or false."
+  def concept?(%Definition{entries: [first | _]} = definition),
+    do: not Definition.statements?(definition) and (first.text =~ ~r/^#{@a} +/ or truth?(first.text))
+
+  @doc "What a value holds when it is a concept."
+  def concept(definition, node, scope, names) do
+    {text, notes} = meaning(definition, node, scope, names, [], false)
+    text = text |> Node.without_full_stop() |> first_letter(&String.downcase/1)
+    {if(truth?(text), do: text <> ", and to false when it isn't", else: text), notes}
+  end
 
   defp article?(text), do: text =~ ~r/^(?:#{@article}) +/
   defp truth?(text), do: text =~ ~r/^#{@true_when} +/
@@ -366,7 +433,7 @@ defmodule Llmtml.Wording do
 
     cond do
       before == "" -> text
-      before =~ ~r/[.!?]$/ -> first_letter(text, &String.upcase/1)
+      before =~ ~r/#{Node.sentence_end()}$/ -> first_letter(text, &String.upcase/1)
       article?(text) -> first_letter(text, &String.downcase/1)
       true -> text
     end
@@ -375,6 +442,11 @@ defmodule Llmtml.Wording do
   @doc "The text with its first letter changed."
   def first_letter("", _change), do: ""
   def first_letter(<<first::utf8, rest::binary>>, change), do: change.(<<first::utf8>>) <> rest
+
+  # A path that ends in dots or a slash needs no full stop after it, because one more dot would make another path.
+  defp extra_stop(text, rest) do
+    if Node.path_at_end?(text) and rest =~ ~r/^\.(?![#{@letter}.])/u, do: 1, else: 0
+  end
 
   # `cook helper`, with cook as "a helper that ...", says helper once.
   defp repeated_noun(text, %{whole: text}), do: 0
@@ -391,18 +463,18 @@ defmodule Llmtml.Wording do
   # A sentence ends before a capital letter, and a title such as "Mr." ends none.
   defp first_sentence(text) do
     end_of_first =
-      ~r/[.!?]( +)/
+      ~r/#{Node.sentence_end()}( +)/
       |> Regex.scan(text, return: :index)
-      |> Enum.find(fn [{start, length}, _spaces] ->
-        capital?(from(text, start + length)) and
-          not (binary_part(text, 0, start + 1) =~ ~r/(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u)
+      |> Enum.find(fn [_match, {ends, spaces}] ->
+        capital?(from(text, ends + spaces)) and
+          not (binary_part(text, 0, ends) =~ ~r/(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u)
       end)
 
     cut(end_of_first, text)
   end
 
   defp cut(nil, text), do: {text, ""}
-  defp cut([{start, length}, _spaces], text), do: {binary_part(text, 0, start + 1), from(text, start + length)}
+  defp cut([_match, {ends, spaces}], text), do: {binary_part(text, 0, ends), from(text, ends + spaces)}
 
   defp capital?(<<first::utf8, _::binary>>), do: String.downcase(<<first::utf8>>) != <<first::utf8>>
   defp capital?(""), do: false

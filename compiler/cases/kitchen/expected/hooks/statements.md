@@ -6,11 +6,11 @@ Runs before an order is sent to the kitchen
 
 Carry out these steps in order. Read the condition of a step first: when it is false, skip the step and everything under it. When you can't carry out a step, stop there and report the step and the reason to whoever gave you these instructions.
 
-1. Do this and keep the result as attempts:
+1. Set attempts to the result of this:
     1. If it exists: load the attempts file.
     2. If it doesn't exist: create the file with 0.
 2. Set tries to the result of this: load the file, create it with 0 if it doesn't exist.
-3. Do this and keep the result as kept:
+3. Set kept to the result of this:
     1. The order goes back to the waiter. Tell the waiter the reason.
 4. Make a list named plates with: soup, bread.
 5. Make an empty list named empty.
@@ -56,7 +56,7 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     2. Count the plates.
 29. Pay the ten coins.
     - Note: only for a person who prepares orders
-30. Ten coins.
+30. ten coins.
     - Note: only for a person who prepares orders
 31. Set price to ten coins.
     - Note: only for a person who prepares orders

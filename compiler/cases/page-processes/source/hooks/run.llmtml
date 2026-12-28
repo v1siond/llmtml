@@ -1,0 +1,7 @@
+<load check_stock from shared/processes>
+<load close day from shared/processes>
+<if the order has items>
+  <check_stock>
+- wave
+<Close_Day>
+- go home

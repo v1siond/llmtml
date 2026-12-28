@@ -60,7 +60,9 @@ defmodule Llmtml.Names do
 
   defp load_item(folder, node, target, {name, new_name}, own) do
     meaning = meaning(folder, node, target, name, own)
-    key = Node.key(new_name || loaded_name(meaning, name))
+    known_as = new_name || loaded_name(meaning, name)
+    Reader.check_name(known_as, node)
+    key = Node.key(known_as)
     check_free(own[key], meaning, key, node)
     {{key, meaning}, Map.put(own, key, meaning)}
   end
