@@ -23,3 +23,25 @@
   - a tool that writes. Hold it upright.
 <define red_pen>
   `drawer 3`
+# a value keeps everything that is written with it
+<define cost>
+  ten coins
+  - only for a cook
+<define herbs>
+  what the garden has today:
+  [
+    basil_leaf,
+    mint
+  ]
+  - pick them early
+<define basil_leaf>
+  - a green leaf
+<define day>
+  - {day}
+  [
+    monday,
+    tuesday
+  ]
+  - the day the kitchen opens
+<define cheeses>
+  basil_leaf, brie

@@ -54,3 +54,15 @@ again = attempts
   - turn off the tap
 <wash if it is late>
   - count the plates
+# a value with more than one line, and a list that is read with the names of its own file
+<load cost, herbs, day, cheeses from shared/concepts.md>
+<define basil_leaf>
+  - the waiter of the evening
+- pay the cost
+<cost>
+price = cost
+- offer <herbs>
+mine = herbs
+- open on <day>
+- buy cheeses
+bought = cheeses

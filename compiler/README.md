@@ -107,7 +107,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### What counts as a name
 
-8. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers.
+8. A placeholder is a name only in brackets or with an underscore. When `path` is defined as `{path}`, we replace `<path>` and leave the word "path" alone. Any other meaning is replaced wherever its name is written, and that includes lists and numbers. A definition of one line without a dash can be a command or a path, so in its text we only replace a name in brackets.
 9. We only notice an unknown name when it looks like one. That is a word in brackets, a word with an underscore, a tag made of single words such as `<reject and close_order>`, or one word that is a whole condition, such as `if vegetarian`. `exist` and `exists` are allowed there, because `names.md` writes `if exist`. A tag with several plain words, such as `<ask the guest: why?>`, is an instruction, so a typing mistake inside it goes through.
 10. A word in backticks or inside a path is never a name.
 11. `<load x from y>` is an instruction when y is a word of the program, for example a list of things to load. When y looks like a path, it has to exist.
@@ -123,7 +123,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 16. A definition with a tag, with a block under a condition or with a value has steps of its own, also when they are further in, under one of its lines. You use it in a tag that holds only names and a condition. In the middle of a sentence it is an error. `price = cost and tip` is a value only when the definition also has a line with a dash or a tag. If it's the only thing there, it is text.
 17. A process is found by its file name, and by its `<Process Name>` when no file has that name. In `<check_stock for the bar>` the process is carried out and the words go with it. In the middle of a sentence we write its title and its file. A process writes its rules under `<Process Rules>`, so `<rule>` and `<exception>` are errors there.
-18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`.
+18. A list that comes from a definition can't grow, because every program shares it. Write `mine = toppings` first, and add to `mine`. The copy reads its items with the names of the file that defines the list. When a value has more lines or a text over its list, those go under the step as notes.
 
 ### Lines with no place
 
