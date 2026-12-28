@@ -37,12 +37,25 @@
 
 ## add_salt
 
-add the value of late_tables spoons of salt to the soup
+add the value of late_tables spoons of salt to the water
 
 ## late
 
 1. Hurry.
     1. If late: ring the bell.
+
+## benches
+
+the benches by the window
+
+## book_benches
+
+1. Set benches to 4.
+2. Open the book.
+
+## lay_benches
+
+lay the benches by the window
 
 ## formula
 

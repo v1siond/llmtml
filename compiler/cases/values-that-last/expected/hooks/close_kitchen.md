@@ -19,7 +19,16 @@ Carry out these steps in order. Read the condition of a step first: when it is f
 5. Carry out Order Food.
     1. Buy enough for the value of tables, the value of late_tables and the value of plates.
 6. Order more from the supplier.
-7. Add the value of late_tables spoons of salt to the soup.
-8. Set soup to cold.
-9. Taste the value of soup.
-10. Taste the dish of the day again.
+7. Add the value of late_tables spoons of salt to the water.
+8. Set Chairs to 2.
+9. Make a list named names with: eva.
+10. Carry out Serve.
+    1. Lay the table.
+    2. Set forks to 2.
+    3. Polish every knife/the value of forks.
+    4. Serve everybody on the value of Chairs.
+    5. Put a plate in front of every value of names.
+    6. Tell the value of names to start.
+11. Set soup to cold.
+12. Taste the value of soup.
+13. Taste the dish of the day again.

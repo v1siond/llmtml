@@ -1,0 +1,5 @@
+<define retry_order>
+  - ask again if the order is lost
+<retry_order>
+<else>
+  - go on
