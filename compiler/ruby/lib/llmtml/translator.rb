@@ -1,0 +1,330 @@
+# frozen_string_literal: true
+
+module Llmtml
+  # Translates one file into the text of an instruction file.
+  class Translator
+    STEPS_OPENING = "Carry out these steps in order. Read the condition of a step first: when it is false, skip the " \
+                    "step and everything under it. When you can't carry out a step, stop there and report the step and " \
+                    "the reason to whoever gave you these instructions."
+    EXCEPTIONS_OPENING = "These are the only cases in which a rule above is not mandatory."
+    PROPOSED = /\A(?:#{Llmtml.any_case("for each|repeat|return|takes")})(?![\p{L}\p{N}_-])/
+    ELSE = /\A#{Llmtml.any_case("else")}(?![\p{L}\p{N}_-]) *(.*)\z/
+    ADD_TO = /\A#{Llmtml.any_case("add to")} +(\p{L}[\p{L}\p{N}_ -]*?) *: *(.+)\z/
+    AND = / *, *(?:#{Llmtml.any_case("and")} +)?| +#{Llmtml.any_case("and")} +/
+
+    def initialize(names)
+      @names = names
+      @wording = Wording.new(names.own)
+    end
+
+    def translate(source)
+      blocks = source.only_defines? ? definitions(source) : program(source)
+      "#{["# #{source.title}", *blocks].join("\n\n")}\n"
+    end
+
+    private
+
+    # a file of definitions
+
+    # The text of a definition may name what its program loads, so a name the file lacks is looked up in the others.
+    def definitions(source)
+      others = Scope.new(@names.all, only_as_written: true)
+      source.definitions.flat_map do |one|
+        scope = others.enter(one, @names.own[source.path])
+        ["## #{one.name}", one.statements? ? Markdown.steps(steps(one.lines, scope)) : definition_text(one, scope)]
+      end
+    end
+
+    # A value of one line can be a command or a path, so only a name in brackets counts in it.
+    def definition_text(one, scope)
+      first, *others = Reader.lines_of_text(one.lines)
+      is_text = one.value? && one.list_items.empty?
+      Markdown.text(text_lines([first], scope, value: is_text) + text_lines(others, scope))
+    end
+
+    # Each line with its names replaced, followed by its notes.
+    def text_lines(lines, scope, value: false)
+      lines.flat_map do |line|
+        written, notes = text_line(line, scope, value: value)
+        [written, *notes]
+      end
+    end
+
+    def text_line(line, scope, value: false)
+      notes = []
+      text = @wording.phrase(line.text, line.node, scope, notes, value: value)
+      [Line.new(text, @wording.items(line, scope, notes)), notes]
+    end
+
+    # a program
+
+    def program(source)
+      scope = Scope.new(Names.defined(source), outer: Scope.new(@names.inherited_names(source)), inside: [source])
+      groups = source.nodes.slice_when { |one, other| one.content || other.content }
+      groups.flat_map { |nodes| section(nodes, source, scope) }
+    end
+
+    def section(nodes, source, scope)
+      kind = nodes.first.content
+      return steps_section(nodes.first.children, scope) if kind == :process
+      if %i[rule exception].include?(kind) && source.process?
+        raise Error.new(nodes.first, "<#{nodes.first.text}> belongs to a rule, and a process writes its rules under <Process Rules>")
+      end
+      return content(kind, nodes.first, scope) if kind
+
+      check_outside_process(source, nodes)
+      steps_section(nodes, scope)
+    end
+
+    def content(kind, node, scope)
+      lines = Reader.content_lines(node)
+      return [] if kind == :name
+      return [Markdown.text(text_lines(lines, scope))] if kind == :description
+
+      openings = { rules: -> { ["## Rules"] }, exception: -> { ["## Exceptions", EXCEPTIONS_OPENING] },
+                   rule: -> { ["## Rules", *rule_opening(node, scope)] } }
+      [*openings.fetch(kind).call, Markdown.list_with_notes(lines.map { |line| text_line(line, scope) })]
+    end
+
+    def rule_opening(node, scope)
+      return ["Follow every rule below at all times."] unless scope.find("rule")
+
+      notes = []
+      text = @wording.phrase("Each of these is <rule>", node, scope, notes)
+      notes.empty? ? [text] : [text, Markdown.list(notes)]
+    end
+
+    def steps_section(nodes, scope)
+      steps = steps(Reader.statements(nodes), scope)
+      steps.empty? ? [] : ["## Steps", STEPS_OPENING, Markdown.steps(steps)]
+    end
+
+    # statements
+
+    # The steps of a block. A line can add names to the scope for the lines after it.
+    def steps(lines, scope)
+      after_if = false
+      lines.reject { |line| line.node.keyword == "define" }.flat_map do |line|
+        names = line.node.keyword == "load" ? @names.loaded_at(line.node) : nil
+        if names
+          scope.load(*names)
+          next []
+        end
+        other = line.node.value? ? nil : line.text.match(ELSE)
+        raise Error.new(line.node, "else has no if above it") if other && !after_if
+
+        found = statement(line, other && other[1], scope)
+        condition = Reader.split_condition(other ? other[1] : line.text).last
+        after_if = !line.node.value? && condition != ""
+        found
+      end
+    end
+
+    def statement(line, otherwise, scope)
+      node = line.node
+      return [assignment(node, scope)] if node.value?
+
+      check_statement(node)
+      head, condition = Reader.split_condition(otherwise || line.text)
+      check_no_list(line) if head == ""
+      notes = []
+      words = "if #{@wording.condition(condition, node, scope, notes)}" unless condition == ""
+      opening = [("otherwise" if otherwise), words].compact.join(", ")
+      steps = head == "" ? [] : head(head, line, scope)
+      block = steps(Reader.statements(line.children), scope)
+      if steps.empty? && (block.empty? || opening == "")
+        raise Error.new(node, "nothing is carried out here, write the instruction before if or under the tag")
+      end
+      return [Step.new(opening, notes, steps + block, true)] unless opening == ""
+
+      # An action can end in a condition of its own, and that one doesn't decide about the block.
+      return steps + block if steps.last.condition
+
+      steps.last.steps += block
+      steps
+    end
+
+    # Names that are carried out and a condition have no place for a list, so it would be lost.
+    def check_no_list(line)
+      raise Error.new(line.node, "a list goes with an instruction in words, and this line has none") if line.items.any?
+    end
+
+    def check_statement(node)
+      raise Error.new(node, "<#{node.text}> holds content and can't be written among statements") if node.content
+
+      proposed = node.tag? && node.text[PROPOSED]
+      return unless proposed
+
+      raise Error.new(node, "'#{proposed}' is only proposed in the language, so it has no translation yet")
+    end
+
+    # The part of a line before its condition: a list that grows, loaded names, or an instruction in words.
+    def head(head, line, scope)
+      node = line.node
+      add = node.tag? && head.match(ADD_TO)
+      return [add_to(add[1], add[2], node, scope)] if add
+
+      parts = head.split(AND, -1)
+      meanings = parts.map { |part| scope.find(part) }
+      if meanings.all? { |one| one && !one.is_a?(Variable) && (node.tag? || !scope.own?(one)) }
+        check_no_list(line)
+        found = parts.map { |part| Wording.known(part, node, scope) }
+        return found.flat_map { |meaning| carry_out(meaning, node, scope) }
+      end
+
+      check_names(head, parts, node, scope) if node.tag?
+      process, words = leading_process(head, scope) if node.tag?
+      process ? [process_with_words(process, words, node, scope)] : [in_words(head, line, scope)]
+    end
+
+    # A tag that holds only single words is made of names.
+    def check_names(head, parts, node, scope)
+      return unless parts.all? { |part| part.match?(/\A[\p{L}\p{N}_-]+\z/) }
+
+      parts.each { |part| Wording.known(part, node, scope) }
+      raise Error.new(node, "#{head} holds a variable, and a variable can't be carried out")
+    end
+
+    def leading_process(head, scope)
+      words = head.split(/ /, -1)
+      count = words.size.downto(1).find { |size| scope.find(words.first(size).join(" ")).is_a?(Source) }
+      count && [scope.find(words.first(count).join(" ")), words.drop(count).join(" ")]
+    end
+
+    # `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it.
+    def process_with_words(process, words, node, scope)
+      notes = []
+      text = @wording.phrase(words, node, scope, notes)
+      step = carry_out(process, node, scope).first
+      opening = "carry out #{process.title}"
+      Step.new("#{opening} #{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)
+    end
+
+    def in_words(head, line, scope)
+      notes = []
+      text = @wording.phrase(head, line.node, scope, notes)
+      items = @wording.items(line, scope, notes).map { |item| Line.new(item, []) }
+      Step.new(text, items + notes, [])
+    end
+
+    def add_to(name, item, node, scope)
+      target = Wording.known(name, node, scope)
+      unless target.is_a?(Variable)
+        raise Error.new(node, "#{name} is a definition and can't grow, copy it into a list of the program first: " \
+                              "my_list = #{name}")
+      end
+
+      notes = []
+      Step.new("add #{@wording.phrase(item, node, scope, notes, ends: false)} to #{target.name}", notes, [])
+    end
+
+    # What a name says when a line carries it out.
+    def carry_out(meaning, node, scope)
+      raise Error.new(node, "#{node.text} carries itself out without end") if scope.inside?(meaning)
+      return [process_step(meaning, scope)] if meaning.is_a?(Source)
+      return action_steps(meaning, scope) unless meaning.value?
+
+      notes = []
+      [Step.new(@wording.meaning(meaning, node, scope, notes, ends: true), notes, [])]
+    end
+
+    def action_steps(action, scope)
+      inner = scope.enter(action, @names.own[action.node.path])
+      steps(action.lines, inner).tap { scope.leave(inner) }
+    end
+
+    # One step that holds the description, the rules and the steps of the process.
+    def process_step(process, scope)
+      inner = scope.enter(process, Names.defined(process))
+      step = Step.new("carry out #{process.title}", [], [])
+      process.nodes.each { |node| add_part(node, process, step, inner) }
+      scope.leave(inner)
+      step
+    end
+
+    def add_part(node, process, step, scope)
+      parts = { nil => -> { add_names(node, process, scope) },
+                process: -> { step.steps += steps(Reader.statements(node.children), scope) },
+                description: -> { add_description(node, step, scope) },
+                rules: -> { add_rules(node, step, scope) } }
+      parts[node.content]&.call
+    end
+
+    def add_names(node, process, scope)
+      check_outside_process(process, [node])
+      steps(Reader.statements([node]), scope)
+    end
+
+    def add_description(node, step, scope)
+      Reader.content_lines(node).each do |written|
+        line, notes = text_line(written, scope)
+        step.text = "#{Markdown.ended(step.text)} #{Markdown.ended(line.text)}"
+        step.notes += line.items.map { |item| Line.new(item, []) } + notes
+      end
+    end
+
+    def add_rules(node, step, scope)
+      Reader.content_lines(node).each do |written|
+        line, notes = text_line(written, scope)
+        step.notes += [Line.new("Rule: #{line.text}", line.items), *notes]
+      end
+    end
+
+    # values
+
+    def assignment(node, scope)
+      name, value = Reader.assignment(node)
+      unless name
+        raise Error.new(node, "an instruction written out as text begins with a dash, and a line that continues it " \
+                              "goes further in")
+      end
+      raise Error.new(node, "a map is only proposed in the language, so it has no translation yet") if value == ""
+      if node.children.any?
+        raise Error.new(node.children.first, "nothing can be written under a line that sets a value")
+      end
+
+      step = value(name, value, node, scope)
+      scope.set(name)
+      step
+    end
+
+    def value(name, value, node, scope)
+      in_brackets = value[/\A<(.*)>\z/, 1]
+      text = Llmtml.trim(in_brackets || value)
+      meaning = scope.find(text)
+      meaning = nil if !in_brackets && scope.own?(meaning)
+      notes = []
+      items = value_items(meaning, value, node, scope, notes)
+      return list_step(name, items, notes) if items
+
+      if meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
+        return Step.new("do this and keep the result as #{name}:", [], carry_out(meaning, node, scope))
+      end
+
+      opening = in_brackets && !meaning ? "set #{name} to the result of this: " : "set #{name} to "
+      text = "<#{text}>" if in_brackets && meaning
+      Step.new(opening + @wording.phrase(text, node, scope, notes), notes, [])
+    end
+
+    # The items of a list that is written here or copied from a definition, or nothing for any other value. A copied list
+    # is read with the names of its own file.
+    def value_items(meaning, value, node, scope, notes)
+      return @wording.value(meaning, node, scope, notes) if meaning.is_a?(Definition) && meaning.list_items.any?
+
+      written = value[/\A\[(.*)\]\z/, 1]&.split(",")&.map { |item| Llmtml.trim(item) }&.reject(&:empty?)
+      written&.map { |item| @wording.phrase(item, node, scope, notes, ends: false) }
+    end
+
+    def list_step(name, items, notes)
+      text = items.empty? ? "make an empty list named #{name}" : "make a list named #{name} with: #{items.join(", ")}"
+      Step.new(text, notes, [])
+    end
+
+    # checks
+
+    def check_outside_process(source, nodes)
+      outside = nodes.find { |node| source.process? && !%w[define load].include?(node.keyword) }
+      raise Error.new(outside, "in a process file every statement is written under <process>") if outside
+    end
+  end
+end
