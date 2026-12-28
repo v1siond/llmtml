@@ -7,3 +7,5 @@
   - write <plates> in the book
   # the name of this process, as ordinary words
   - count plates again if one is missing
+  - count plates if the book is lost
+  spares = count plates
