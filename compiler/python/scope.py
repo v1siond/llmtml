@@ -20,8 +20,8 @@ class Scope:
     only_as_written: bool = False
 
     def enter(self, meaning: Meaning, names: Dict[str, Meaning]) -> "Scope":
-        """The scope of a text that is written in another place and used here."""
-        return Scope(dict(names), self, (meaning, *self.inside))
+        """The scope of a text that is written in another place and used here. The values set so far hold in it too."""
+        return Scope(dict(names), self, (meaning, *self.inside), variables=dict(self.variables))
 
     def leave(self, inner: "Scope") -> None:
         """Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay."""
@@ -29,7 +29,7 @@ class Scope:
 
     def load(self, names: Dict[str, Meaning], brought: Dict[str, Meaning]) -> None:
         """The names of a load statement hold from its line on, also when the name had a value before."""
-        for name in names:
+        for name in (*names, *brought):
             self.variables.pop(name, None)
         self.names.update(names)
         merged = merge(self.brought, brought)
@@ -81,4 +81,4 @@ def place(meaning: Meaning) -> str:
         return f"{meaning.node.path}:{meaning.node.line}"
     if isinstance(meaning, Source):
         return meaning.path
-    return f"the variable {meaning.name}" if isinstance(meaning, Variable) else ", ".join(meaning.places)
+    return f"the variable {key(meaning.name)}" if isinstance(meaning, Variable) else ", ".join(meaning.places)

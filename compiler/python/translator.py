@@ -73,6 +73,8 @@ class Translator:
             return self._steps_section(nodes, scope)
         if kind == "process":
             return self._steps_section(nodes[0].children, scope)
+        if kind in ("rule", "exception") and is_process(source):
+            raise LlmtmlError(nodes[0], f"<{nodes[0].text}> belongs to a rule, and a process writes its rules under <Process Rules>")
         return self._content(kind, nodes[0], scope)
 
     def _content(self, kind: str, node: Node, scope: Scope) -> List[str]:
@@ -113,7 +115,8 @@ class Translator:
             if other and not after_if:
                 raise LlmtmlError(line.node, "else has no if above it")
             found = self._statement(line, other.group(1) if other else None, scope)
-            after_if = bool(found) and found[-1].is_condition and found[-1].text != "otherwise"
+            condition = split_condition(other.group(1) if other else line.text)[1]
+            after_if = line.node.type in ("dash", "tag") and condition != ""
             steps += found
         return steps
 
@@ -134,6 +137,9 @@ class Translator:
             raise LlmtmlError(node, "nothing is carried out here, write the instruction before if or under the tag")
         if opening:
             return [Step(opening, notes, steps + block, is_condition=True)]
+        # An action can end in a condition of its own, and that one doesn't decide about the block.
+        if steps[-1].is_condition:
+            return steps + block
         steps[-1].steps += block
         return steps
 
