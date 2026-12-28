@@ -1,0 +1,46 @@
+<define open_folder>
+  - open the door of the folder
+<define shop_folder>
+  ../..
+<define dash_folder>
+  - ../..
+<define dash_here>
+  - .
+<define dash_stage>
+  - git add .
+<define go_up>
+  - go to ../..
+<define regulars>
+  - guests who come every week.
+<define at_the_shop>
+  - true when you are in ../..
+<define far_folder>
+  - a folder such as ../..
+<define save>
+  - copy ../.. Backup into the box
+<define bill>
+  - the paper with the price
+<define wait_long>
+  - wait... Then go home
+<define seat>
+  - the chair of {table}.
+<open_folder ../..>
+<open_folder <shop_folder>>
+<open_folder .>
+<open_folder.>
+<open_folder of the shop.>
+where = <open_folder ../..>
+<go_up early and regulars eat>
+<save it and regulars eat>
+- go to <dash_folder> and open the door
+- copy the menu from <dash_here> to the wall
+- run <dash_stage> before the commit
+- open the door if you are in <dash_folder>
+- open the door if at_the_shop
+far = far_folder
+- please save now
+- put into ../.. the bill
+- put into ../.. <bill>
+- close the door. <bill> is ready
+- wait_long at night
+- clean the seat now

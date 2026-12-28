@@ -264,7 +264,7 @@ defmodule Llmtml.Reader do
   end
 
   @doc "The text without the mark that ends a sentence. The dots of a path stay."
-  def without_stop(text), do: String.replace(text, ~r/(?<=[\p{L}\p{N}_)"'`>])[.!]+$/u, "")
+  def without_stop(text), do: String.replace(text, ~r/(?:#{Node.full_stop()}|!)+$/u, "")
 
   @doc "The text with everything in quotes or backticks covered, at the same positions."
   def mask_quoted(text), do: Regex.replace(~r/"[^"]*"|`[^`]*`/, text, &String.duplicate(".", byte_size(&1)))

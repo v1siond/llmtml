@@ -133,7 +133,7 @@ defmodule Llmtml.Wording do
     ends = context.ends and match.after =~ ~r/^[ .!?]*$/
     {text, notes} = meaning(meaning, context.node, context.scope, context.names, notes, ends)
     is_value = value?(meaning)
-    text = if is_value or (match.after == "" and ends), do: text, else: String.trim_trailing(text, ".")
+    text = if is_value or (match.after == "" and ends), do: text, else: Node.without_full_stop(text)
     {after_determiner(match.determiner, text, is_value), notes}
   end
 
@@ -208,7 +208,7 @@ defmodule Llmtml.Wording do
     [first | others] = definition.entries
     is_whole = ends and others == [] and first.items == []
     {text, notes} = fitted(if(is_whole, do: :whole, else: :first_sentence), definition, inner, names, notes)
-    {text, note_kind(definition, String.trim_trailing(text, "."), scope, names, notes)}
+    {text, note_kind(definition, Node.without_full_stop(text), scope, names, notes)}
   end
 
   defp check_usable(definition, node, scope) do
@@ -357,7 +357,7 @@ defmodule Llmtml.Wording do
   defp stated(%Definition{entries: [first | _]} = definition, is_truth, no, {node, scope, names, notes}) do
     if not Scope.own?(scope, definition) and not Definition.value?(definition) and (not is_truth or truth?(first.text)) do
       {text, notes} = meaning(definition, node, scope, names, notes, false)
-      {statement(String.trim_trailing(text, "."), no, scope), notes}
+      {statement(Node.without_full_stop(text), no, scope), notes}
     end
   end
 
@@ -404,7 +404,7 @@ defmodule Llmtml.Wording do
   @doc "What a value holds when it is a concept."
   def concept(definition, node, scope, names) do
     {text, notes} = meaning(definition, node, scope, names, [], false)
-    text = text |> String.trim_trailing(".") |> first_letter(&String.downcase/1)
+    text = text |> Node.without_full_stop() |> first_letter(&String.downcase/1)
     {if(truth?(text), do: text <> ", and to false when it isn't", else: text), notes}
   end
 
@@ -431,7 +431,7 @@ defmodule Llmtml.Wording do
 
     cond do
       before == "" -> text
-      before =~ ~r/[.!?]$/ -> first_letter(text, &String.upcase/1)
+      before =~ ~r/#{Node.sentence_end()}$/ -> first_letter(text, &String.upcase/1)
       article?(text) -> first_letter(text, &String.downcase/1)
       true -> text
     end
@@ -456,18 +456,18 @@ defmodule Llmtml.Wording do
   # A sentence ends before a capital letter, and a title such as "Mr." ends none.
   defp first_sentence(text) do
     end_of_first =
-      ~r/[.!?]( +)/
+      ~r/#{Node.sentence_end()}( +)/
       |> Regex.scan(text, return: :index)
-      |> Enum.find(fn [{start, length}, _spaces] ->
-        capital?(from(text, start + length)) and
-          not (binary_part(text, 0, start + 1) =~ ~r/(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u)
+      |> Enum.find(fn [_match, {ends, spaces}] ->
+        capital?(from(text, ends + spaces)) and
+          not (binary_part(text, 0, ends) =~ ~r/(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u)
       end)
 
     cut(end_of_first, text)
   end
 
   defp cut(nil, text), do: {text, ""}
-  defp cut([{start, length}, _spaces], text), do: {binary_part(text, 0, start + 1), from(text, start + length)}
+  defp cut([_match, {ends, spaces}], text), do: {binary_part(text, 0, ends), from(text, ends + spaces)}
 
   defp capital?(<<first::utf8, _::binary>>), do: String.downcase(<<first::utf8>>) != <<first::utf8>>
   defp capital?(""), do: false

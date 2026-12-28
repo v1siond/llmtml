@@ -293,7 +293,7 @@ defmodule Llmtml.Translator do
   defp one_by_one?(leading),
     do: Enum.all?(leading, &match?({%Source{}, _, _}, &1)) or Enum.all?(leading, &bare?(elem(&1, 2)))
 
-  defp bare?(words), do: words =~ ~r/^[ .,:;!?]*$/
+  defp bare?(words), do: words =~ ~r/^\.*[ ,:;!?]*$/
 
   defp run_alone({%Source{} = process, _name, words}, node, scope, names) do
     {text, notes} = if bare?(words), do: {"", []}, else: Wording.phrase(words, node, scope, names, [])
@@ -321,7 +321,7 @@ defmodule Llmtml.Translator do
       end)
 
     clauses = Enum.map(meanings, fn {_meaning, name, steps} -> clause(spaced(name), steps) end)
-    text = String.replace(text, ~r/[ .,:;]+$/, "")
+    text = text |> String.replace(~r/[ ,:;]+$/, "") |> Reader.without_stop()
     {[%{explained(text, notes, clauses, together?(clauses)) | explains: true}], scope}
   end
 
@@ -341,13 +341,13 @@ defmodule Llmtml.Translator do
 
   defp clause(name, steps), do: step("#{name} means this:", [], steps)
 
-  defp together?(clauses), do: Enum.all?(clauses, &(&1.steps == [] and not (&1.text =~ ~r/[.!?] /)))
+  defp together?(clauses), do: Enum.all?(clauses, &(&1.steps == [] and not (&1.text =~ ~r/#{Node.sentence_end()} /)))
 
   defp explained(text, notes, [only], _together),
     do: step("#{text}, where #{only.text}", notes ++ only.notes, only.steps)
 
   defp explained(text, notes, clauses, true) do
-    {first, [last]} = clauses |> Enum.map(&String.trim_trailing(&1.text, ".")) |> Enum.split(-1)
+    {first, [last]} = clauses |> Enum.map(&Node.without_full_stop(&1.text)) |> Enum.split(-1)
     step("#{text}, where #{Enum.join(first, ", ")}, and #{last}", notes ++ Enum.flat_map(clauses, & &1.notes))
   end
 
@@ -406,7 +406,7 @@ defmodule Llmtml.Translator do
 
   defp note_kind([first | others], definition, scope, names) do
     is_sentence = others == [] and first.steps == [] and not (first.text =~ ~r/\. |:$/)
-    text = if is_sentence, do: String.trim_trailing(first.text, "."), else: spaced(definition.name)
+    text = if is_sentence, do: Node.without_full_stop(first.text), else: spaced(definition.name)
     [%{first | notes: Wording.note_kind(definition, text, scope, names, first.notes)} | others]
   end
 

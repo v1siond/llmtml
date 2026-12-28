@@ -45,3 +45,7 @@
   ]
 <define port>
   8080,9090
+<define yard>
+  - ../..
+<define leave>
+  - go to ../..

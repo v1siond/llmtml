@@ -84,3 +84,11 @@ stack these:
 ## port
 
 8080,9090
+
+## yard
+
+../..
+
+## leave
+
+go to ../..

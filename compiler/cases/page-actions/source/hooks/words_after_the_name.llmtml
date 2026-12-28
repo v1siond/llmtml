@@ -18,3 +18,4 @@
 <reject the order and close_shop at ten>
 <reject the order and check_stock for the bar>
 <reject and check_stock for the bar>
+<check_stock .>

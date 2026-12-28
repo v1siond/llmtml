@@ -42,7 +42,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `declarations.md` | Another agent doesn't see the variables | nothing to write, `page-declarations/hooks/another_agent` keeps the line as it is |
 | `concepts.md` | The text of a concept takes the place of its name | `page-concepts/hooks/in_place_of_the_name` |
 | `concepts.md` | A concept executes nothing, also at the start of a tag | `page-concepts/hooks/at_the_start_of_a_tag`, `page-concepts/hooks/any_first_word` |
-| `concepts.md` | A path or a command is copied letter by letter | `page-concepts/hooks/paths_and_commands` |
+| `concepts.md` | A path or a command is copied letter by letter | `page-concepts/hooks/paths_and_commands`, `page-concepts/hooks/dots` |
 | `concepts.md` | Every program can load the global concepts | `page-concepts/hooks/in_place_of_the_name` |
 | `actions.md` | One tag can hold several actions | `page-actions/hooks/forms` |
 | `actions.md` | A tag with the name of a process carries the process out | `page-actions/hooks/forms` |
@@ -66,6 +66,7 @@ We wrote the expected files of the `page-` cases by hand, from the page. When a 
 | `variables.md` | An instruction that begins with a name carries it out, with its other words and with more names | `page-variables/hooks/an_action_with_words` |
 | `variables.md` | An `if` inside a value belongs to the instruction | `page-variables/hooks/attempts` |
 | `variables.md` | A variable ends with the program | nothing to write |
+| `variables.md` | A value that a later execution needs is kept in a file | nothing to write, the lines of the program name the file |
 | `values.md` | A value is a text, a number, true or false, a list or an instruction | `page-values/hooks/five_kinds` |
 | `values.md` | The meaning of a name that is true or false is a truth value | `page-values/hooks/meanings` |
 | `values.md` | The operators stay as they are written | `page-values/hooks/operators` |

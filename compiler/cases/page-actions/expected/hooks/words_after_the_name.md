@@ -47,3 +47,5 @@ Carry out these steps in order. Read the condition of a step first: when it is f
     2. Check stock means this:
         1. Carry out Check Stock.
             1. Count the boxes.
+20. Carry out Check Stock .
+    1. Count the boxes.

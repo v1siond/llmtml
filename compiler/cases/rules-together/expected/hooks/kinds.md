@@ -36,3 +36,9 @@ Carry out these steps in order. Read the condition of a step first: when it is f
         - Note: sweep the floor is a job with a name and a day
     2. Greet means: say hello. Then smile.
         - Note: greet is a job with a name and a day
+12. Look at the ../..
+    - Note: ../.. is a thing that helps. Clean it with a towel and a sponge after use.
+13. Look at the ../.. again.
+    - Note: ../.. is a thing that helps. Clean it with a towel and a sponge after use.
+14. Go to ../..
+    - Note: go to ../.. is a job with a name and a day

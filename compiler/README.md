@@ -98,7 +98,7 @@ The pages of the language don't say what happens in these cases, so we had to ch
 
 ### Where a name holds
 
-1. A program and its processes share their names. A process runs inside the program that loads it. It knows what the program loaded, and the program knows what the process loaded, from the line that loads the process. The example in `framework.md` needs both. If two programs give a process two meanings for the same name, using that name is an error.
+1. A program and its processes share their names. A process runs inside the program that loads it. It knows what the program loaded, and the program knows what the process loaded, from the line that loads the process. The example in `framework.md` needs both. If two programs give a process two meanings for the same name, using that name is an error. A process that a program loads knows its loaded names in all of its lines, also in the rules above its load statements. When no program loads it, it knows them only below those statements.
 2. A definition inside a program holds in the whole file, also above its own line. `declarations.md` wants it above the first use, but the example in `actions.md` writes it below. A loaded name holds only from its load statement on, because `reading.md` says so.
 3. A definition can use the names of its own file even when the program didn't load them. Otherwise a word would stay in the text and nobody would explain it.
 4. A definition or a process can use its own name as an ordinary word. Inside the process `count_plates`, "count plates if one is missing" stays as it is. In a tag the name still means the process, so `<count_plates>` inside itself is an error. Two definitions that need each other are an error.
@@ -140,6 +140,8 @@ The pages of the language don't say what happens in these cases, so we had to ch
 ## Letters and spaces
 
 All our compilers have to read a file the same way, so we fixed this too. For us a letter or a digit is what Unicode calls one, so `crème_brûlée` is a name. Capitals make no difference when each letter is the other's own pair, so `CRÈME` is the same name as `crème`. `STRASSE` isn't the same as `straße`, because the capital of ß is two letters, and İ has no pair either. Inside a line only the space separates words. A tab moves to the next fourth column. A line can end the Unix way or the Windows way.
+
+A dot after a space, a slash or another dot belongs to a path or a command, as in `../..` and `git add .`, so we never take it for the end of a sentence. Any other dot at the end of a text is a full stop. We leave it out when the sentence goes on after it.
 
 Each language brings its own list of the letters that exist. A letter that Unicode added in the last years can be new for one compiler and known for another. Then a name with that letter can come out different.
 
