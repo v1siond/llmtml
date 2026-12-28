@@ -5,9 +5,10 @@ module Llmtml
   #
   # `names` holds what the file defines and loads, `brought` what a loaded process brings, and `variables` what has been
   # set so far. `inside` lists the definitions and processes the text is written in, the closest one first. In a scope with
-  # `only_as_written`, a name is found only in brackets or with an underscore.
+  # `only_as_written`, a name is found only in brackets or with an underscore. `in_condition` says that the text is part of
+  # a condition.
   class Scope
-    attr_reader :inside
+    attr_reader :inside, :in_condition
 
     def initialize(names, outer: nil, inside: [], variables: {}, only_as_written: false)
       @names = names
@@ -16,7 +17,11 @@ module Llmtml
       @brought = {}
       @variables = variables
       @only_as_written = only_as_written
+      @in_condition = false
     end
+
+    # The same names, for a text that is part of a condition or for one that isn't.
+    def as_condition(in_condition) = dup.tap { |scope| scope.in_condition = in_condition }
 
     # Both sets of names. A name with a different meaning in each one becomes a conflict.
     def self.merge(names, more)
@@ -30,7 +35,7 @@ module Llmtml
 
     # The scope of a text that is written in another place and used here. The values set so far hold in it too.
     def enter(meaning, names)
-      Scope.new(names.dup, outer: self, inside: [meaning, *inside], variables: @variables.dup)
+      Scope.new(names.dup, outer: self, inside: [meaning, *inside], variables: @variables.dup).as_condition(in_condition)
     end
 
     # Back from a text that was carried out. Its variables hold for as long as the program is used, so they stay.
@@ -61,6 +66,7 @@ module Llmtml
     protected
 
     attr_reader :variables
+    attr_writer :in_condition
 
     def all_names
       return [] if @only_as_written

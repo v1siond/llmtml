@@ -90,7 +90,7 @@ module Llmtml
       return ["Follow every rule below at all times."] unless scope.find("rule")
 
       notes = []
-      text = @wording.phrase("Each of these is <rule>", node, scope, notes)
+      text = Markdown.ended(@wording.phrase("Each of these is <rule>", node, scope, notes))
       notes.empty? ? [text] : [text, Markdown.list(notes)]
     end
 
@@ -173,8 +173,10 @@ module Llmtml
       end
 
       check_names(head, parts, node, scope) if node.tag?
-      process, words = leading_process(head, scope) if node.tag?
-      process ? [process_with_words(process, words, node, scope)] : [in_words(head, line, scope)]
+      leading = node.tag? ? leading_names(parts, head, scope) : []
+      return leading.flat_map { |one| with_words(*one, node, scope) } if leading.any?
+
+      [in_words(head, line, scope)]
     end
 
     # A tag that holds only single words is made of names.
@@ -185,26 +187,44 @@ module Llmtml
       raise Error.new(node, "#{head} holds a variable, and a variable can't be carried out")
     end
 
-    def leading_process(head, scope)
-      words = head.split(/ /, -1)
-      count = words.size.downto(1).find { |size| scope.find(words.first(size).join(" ")).is_a?(Source) }
-      count && [scope.find(words.first(count).join(" ")), words.drop(count).join(" ")]
+    # `<reject and close_shop before noon>` has a name in front of each part. In `<reject and call the cook>` only the whole
+    # line begins with one.
+    def leading_names(parts, head, scope)
+      each = parts.map { |part| leading_name(part, scope) }
+      each.all? ? each : [leading_name(head, scope)].compact
     end
 
-    # `<check_stock for the bar>` begins with a process, so the process is carried out and the words go with it.
-    def process_with_words(process, words, node, scope)
+    # The meaning of the name that a text begins with, the name and the words after it.
+    def leading_name(text, scope)
+      words = text.split(/ /, -1)
+      count = words.size.downto(1).find { |size| carried_out?(scope.find(words.first(size).join(" "))) }
+      return unless count
+
+      name = words.first(count).join(" ")
+      [scope.find(name), name, words.drop(count).join(" ")]
+    end
+
+    def carried_out?(meaning) = meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
+
+    # `<check_stock for the bar>` begins with a name, so the name is carried out and the words go with it.
+    def with_words(meaning, name, words, node, scope)
+      return carry_out(meaning, node, scope) if words == ""
+
       notes = []
       text = @wording.phrase(words, node, scope, notes)
-      step = carry_out(process, node, scope).first
-      opening = "carry out #{process.title}"
-      Step.new("#{opening} #{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)
+      steps = carry_out(meaning, node, scope)
+      return [Step.new("#{name.tr("_", " ")} #{text}:", notes, steps)] unless meaning.is_a?(Source)
+
+      step = steps.first
+      opening = "carry out #{meaning.title}"
+      [Step.new("#{opening} #{text}#{step.text.delete_prefix(opening)}", notes + step.notes, step.steps)]
     end
 
     def in_words(head, line, scope)
       notes = []
       text = @wording.phrase(head, line.node, scope, notes)
       items = @wording.items(line, scope, notes).map { |item| Line.new(item, []) }
-      Step.new(text, items + notes, [])
+      Step.new(text, items + notes, [], false, @wording.begins_with_value?(head, scope))
     end
 
     def add_to(name, item, node, scope)
@@ -225,12 +245,25 @@ module Llmtml
       return action_steps(meaning, scope) unless meaning.value?
 
       notes = []
-      [Step.new(@wording.meaning(meaning, node, scope, notes, ends: true), notes, [])]
+      [Step.new(@wording.meaning(meaning, node, scope, notes, ends: true), notes, [], false, true)]
     end
 
     def action_steps(action, scope)
       inner = scope.enter(action, @names.own[action.node.path])
-      steps(action.lines, inner).tap { scope.leave(inner) }
+      steps(action.lines, inner).tap do |found|
+        note_kind(action, found, scope)
+        scope.leave(inner)
+      end
+    end
+
+    # The kind of an action goes under its first step. An action of one sentence is named by its text.
+    def note_kind(action, steps, scope)
+      first = steps.first
+      return unless first
+
+      is_sentence = steps.size == 1 && first.steps.empty? && !first.text.include?(". ")
+      words = is_sentence ? first.text.sub(/\.+\z/, "") : action.name.tr("_", " ")
+      @wording.note_kind(action, words, scope, first.notes)
     end
 
     # One step that holds the description, the rules and the steps of the process.

@@ -4,7 +4,8 @@ module Llmtml
   # A line of the output with its list. A note also holds the place of the meaning it belongs to.
   Line = Struct.new(:text, :items, :place)
 
-  Step = Struct.new(:text, :notes, :steps, :condition)
+  # With `as_written` the text keeps a small letter at the beginning.
+  Step = Struct.new(:text, :notes, :steps, :condition, :as_written)
 
   # Writes lines, lists and numbered steps.
   module Markdown
@@ -40,7 +41,8 @@ module Llmtml
 
     def numbered(found, indent)
       found.map { |step| on_one_line(step) }.each.with_index(1).flat_map do |step, number|
-        ["#{indent}#{number}. #{first_letter(ended(step.text), :upcase)}",
+        text = step.as_written ? ended(step.text) : first_letter(ended(step.text), :upcase)
+        ["#{indent}#{number}. #{text}",
          *bullets(step.notes, indent + INDENT), *numbered(step.steps, indent + INDENT)]
       end
     end

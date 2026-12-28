@@ -10,15 +10,17 @@ module Llmtml
 
     def placeholder? = lines.first.text.match?(/\A\{[^{}]*\}\z/)
 
-    # The items of a value that is a list, however the list is written. A placeholder is never a list.
+    # The items of a value that is a list. A list of one line is written in square brackets or with a space after each
+    # comma, so the commas of a command make no list. A placeholder is never a list.
     def list_items
       first = lines.first
       return [] if !value? || placeholder?
       return first.items if first.items.any?
 
-      items = first.text.sub(/\A\[+/, "").sub(/\]+\z/, "").split(",", -1).map { |item| Llmtml.trim(item) }
-      is_list = !first.text.include?("`") && (items.size > 1 || first.text.start_with?("["))
-      items.select { |item| is_list && item != "" }
+      inside = first.text[/\A\[(.*)\]\z/, 1]
+      return [] if first.text.include?("`") || !(inside || first.text.match?(/\A[^,]+(?:, [^,]*)+,?\z/))
+
+      (inside || first.text).split(",", -1).map { |item| Llmtml.trim(item) }.reject(&:empty?)
     end
 
     # Says whether it holds statements of its own: a tag, a value, or a condition with a block under it, also when they are

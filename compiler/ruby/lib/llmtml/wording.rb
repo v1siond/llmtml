@@ -12,6 +12,7 @@ module Llmtml
     WORD = '\p{L}\p{N}_'
     ARTICLE = /\A(?:#{Llmtml.any_case("an?|the")}) +/
     TRUTH = /\A#{Llmtml.any_case("true (?:when|if)")} +/
+    AND_OR = /(?<![#{WORD}-])(?:#{Llmtml.any_case("and|or")})(?![#{WORD}-])/
     OPERATOR = /( *, *| +(?:#{Llmtml.any_case("and|or")}) +)/
     NOT = Llmtml.any_case("not").freeze
     SINGLE_WORD = /\A(?:#{NOT} +)?(\p{L}[#{WORD}-]*)\z/
@@ -48,7 +49,7 @@ module Llmtml
         done << text[position...match.begin(0)]
         words = replacement(match, node, scope, notes, ends)
         position = match.end(0) + repeated_noun(words, match)
-        done << (words == match[0] ? words : sentence_case(words, done))
+        done << (words == match[0] ? words : fitted_in(words, match, scope))
       end
       done + text[position..]
     end
@@ -62,7 +63,11 @@ module Llmtml
       check_usable(meaning, node, scope)
       inner = scope.enter(meaning, @own[meaning.node.path])
       first, *others = Reader.lines_of_text(meaning.lines)
-      return phrase(first.text, first.node, inner, notes) if ends && others.empty? && first.items.empty?
+      if ends && others.empty? && first.items.empty?
+        words = phrase(first.text, first.node, inner, notes)
+        note_kind(meaning, without_period(words), scope, notes)
+        return words
+      end
 
       sentence, rest = first_sentence(first.text)
       # The list goes to a note, so the colon that opened it goes too.
@@ -70,6 +75,7 @@ module Llmtml
       words = phrase(sentence, first.node, inner, notes, ends: false)
       lines = [Entry.new(first.node, rest, first.items, []), *others]
       note_rest(meaning, lines, inner, notes) unless noted?(notes, meaning)
+      note_kind(meaning, without_period(words), scope, notes)
       words
     end
 
@@ -82,8 +88,34 @@ module Llmtml
       parts = items.map { |item| phrase(item, first.node, inner, notes, ends: false) }
       parts = [phrase(first.text, first.node, inner, notes, value: true)] if items.empty?
       note_rest(one, [beside(first, items), *others], inner, notes) unless noted?(notes, one)
-      note_kind(one.kind, parts.join(", "), scope, notes)
+      note_kind(one, parts.join(", "), scope, notes)
       parts
+    end
+
+    # Adds what the kind of a definition says about it. One line says it once for each thing.
+    def note_kind(one, words, scope, notes)
+      kind = one.kind
+      return if kind.nil?
+
+      both = "#{one.place} is #{kind.place}"
+      return if notes.any? { |note| note.place == both }
+
+      inner = scope.enter(kind, @own[kind.node.path]).as_condition(false)
+      lines = Reader.lines_of_text(kind.lines)
+      whole = lines.map { |line| phrase(line.text, line.node, inner, notes) }.join(" ")
+      items = lines.flat_map { |line| items(line, inner, notes) }
+      notes << Line.new("Note: #{words} is #{whole}", items, both)
+    end
+
+    # Says whether a line opens with a value, which can be a command or a path and keeps its small letter.
+    def begins_with_value?(text, scope)
+      match = name_pattern(scope).match(text)
+      return false if match.nil? || match.begin(0) != 0 || match["determiner"]
+
+      written = written_name(match)
+      return false unless written && value?(scope.find(written))
+
+      !match["brackets"].nil? || !(in_path?(match, scope) || plain_word?(scope.find(written), written, scope))
     end
 
     # The items of the list under a line, with their names replaced.
@@ -92,6 +124,7 @@ module Llmtml
     # The words of a condition. A name that is a whole condition, or a whole side of `and` and `or`, becomes a statement,
     # such as "this is an order that arrived after closing time".
     def condition(text, node, scope, notes)
+      scope = scope.as_condition(true)
       word = text[SINGLE_WORD, 1]
       Wording.known(word, node, scope) if word && !PLAIN_CONDITIONS.include?(Llmtml.small(word))
       position = 0
@@ -101,9 +134,10 @@ module Llmtml
         position += masked.length
         next part if index.odd?
 
-        # "you're a cook or waiter": the side after `or` leans on the words before it, so it isn't a statement.
-        stated = after_name ? nil : stated(part, node, scope, notes)
-        after_name = stated.nil? && ends_with_name?(part, scope)
+        # "you're a cook or waiter": the side after `or` leans on the words before it, so it is a statement only when its
+        # meaning is one that can be true.
+        stated = stated(part, after_name, node, scope, notes)
+        after_name = ends_with_name?(part, scope) if stated.nil?
         stated || phrase(part, node, scope, notes, ends: false)
       end.join
     end
@@ -119,10 +153,33 @@ module Llmtml
 
     def any_name(name) = name.split("_", -1).map { |word| Llmtml.any_case(Regexp.escape(word)) }.join("[ _]+")
 
+    def written_name(match) = match.named_captures.values_at("brackets", "name", "underscored").compact.first
+
+    def value?(meaning) = meaning.is_a?(Definition) && meaning.value?
+
+    def without_period(words) = words.sub(/\.+\z/, "")
+
+    # The meaning with the letter and the brackets it needs in its place. A value keeps its first letter.
+    def fitted_in(words, match, scope)
+      is_value = match.named_captures["determiner"].nil? && value?(scope.find(written_name(match)))
+      words = sentence_case(words, match.pre_match) unless is_value
+      # In "no guest who eats and pays" the brackets begin after `no`. An article is a part of the meaning.
+      word = match.named_captures["determiner"] || "a"
+      begins = %w[a an].include?(Llmtml.small(word)) ? 0 : word.length + 1
+      words[0...begins] + in_brackets(words[begins..], scope)
+    end
+
+    # A condition reads another way when a meaning brings its own `and` or `or`, so that meaning stays together.
+    def in_brackets(words, scope)
+      return words unless scope.in_condition
+
+      Reader.mask_quoted(words).gsub(/\([^()]*\)/, "").match?(AND_OR) ? "(#{words})" : words
+    end
+
     def replacement(match, node, scope, notes, ends)
       found = match.named_captures
       brackets = found["brackets"]
-      written = brackets || found["name"] || found["underscored"]
+      written = written_name(match)
       return match[0] if written.nil? || (!brackets && in_path?(match, scope))
 
       meaning = Wording.known(written, node, scope)
@@ -133,16 +190,16 @@ module Llmtml
 
       ends &&= match.post_match.match?(/\A[ .!?]*\z/)
       words = meaning(meaning, node, scope, notes, ends: ends)
-      words = words.sub(/\.+\z/, "") if match.post_match != "" || !ends
-      after_determiner(found["determiner"], words, meaning.is_a?(Definition) && meaning.value?)
+      words = without_period(words) if !value?(meaning) && (match.post_match != "" || !ends)
+      after_determiner(found["determiner"], words, value?(meaning))
     end
 
     def check_usable(definition, node, scope)
       raise Error.new(node, "the definition of #{definition.name} uses itself") if scope.inside?(definition)
       return unless definition.statements?
 
-      raise Error.new(node, "#{definition.name} holds statements, so it is used only in a tag that holds nothing but " \
-                            "names and a condition")
+      raise Error.new(node, "#{definition.name} holds statements, so it is used only in a tag that begins with its " \
+                            "name")
     end
 
     # What the first line has besides the value: the text over a list, or the list under a placeholder.
@@ -152,21 +209,12 @@ module Llmtml
     end
 
     def note_rest(definition, lines, inner, notes)
+      inner = inner.as_condition(false)
       lines.reject { |line| line.text == "" && line.items.empty? }.each do |line|
         words = phrase(line.text, line.node, inner, notes)
         items = items(line, inner, notes)
         notes << Line.new("Note: #{words == "" ? "this list goes with it:" : words}", items, definition.place)
       end
-    end
-
-    def note_kind(kind, words, scope, notes)
-      return if kind.nil? || noted?(notes, kind)
-
-      inner = scope.enter(kind, @own[kind.node.path])
-      lines = Reader.lines_of_text(kind.lines)
-      whole = lines.map { |line| phrase(line.text, line.node, inner, notes) }.join(" ")
-      items = lines.flat_map { |line| items(line, inner, notes) }
-      notes << Line.new("Note: #{words} is #{whole}", items, kind.place)
     end
 
     def noted?(notes, definition) = notes.any? { |note| note.place == definition.place }
@@ -194,22 +242,25 @@ module Llmtml
       is_joined ? "(#{words})" : words
     end
 
-    def stated(part, node, scope, notes)
+    def stated(part, leans, node, scope, notes)
       truth = part.match(THIS_IS_A)
       found = truth || part.match(WHOLE_SIDE)
       meaning = found && scope.find(found[2])
       no = found && found[1] ? "not " : ""
-      return "#{meaning.name} is #{no}true" if meaning.is_a?(Variable) && !truth
+      return "#{meaning.name} is #{no}true" if meaning.is_a?(Variable) && !truth && !leans
       return if !meaning.is_a?(Definition) || scope.own?(meaning) || meaning.value?
-      return if truth && !meaning.lines.first.text.match?(TRUTH)
+      return if (truth || leans) && !meaning.lines.first.text.match?(TRUTH)
 
-      statement(meaning(meaning, node, scope, notes, ends: false).sub(/\.+\z/, ""), no)
+      statement(without_period(meaning(meaning, node, scope, notes, ends: false)), no, scope)
     end
 
-    def statement(words, no)
-      return "#{no == "" ? "" : "it is not true that "}#{words.sub(TRUTH, "")}" if words.match?(TRUTH)
+    def statement(words, no, scope)
+      if words.match?(TRUTH)
+        return "#{no == "" ? "" : "it is not true that "}#{in_brackets(words.sub(TRUTH, ""), scope)}"
+      end
+      return no + in_brackets(words, scope) unless words.match?(ARTICLE)
 
-      words.match?(ARTICLE) ? "this is #{no}#{Markdown.first_letter(words, :downcase)}" : no + words
+      "this is #{no}#{in_brackets(Markdown.first_letter(words, :downcase), scope)}"
     end
 
     def ends_with_name?(part, scope)
@@ -227,8 +278,8 @@ module Llmtml
     end
 
     # A sentence opens with a capital. An article that opened a definition loses its own in the middle of one.
-    def sentence_case(words, done)
-      before = Llmtml.trim(done)
+    def sentence_case(words, written)
+      before = Llmtml.trim(written)
       return words if before == ""
       return Markdown.first_letter(words, :upcase) if before.match?(/[.!?]\z/)
 
