@@ -9,8 +9,9 @@ defmodule Llmtml.Definition do
 
   def placeholder?(%{entries: [first | _]}), do: first.text =~ ~r/^\{[^{}]*\}$/
 
-  @doc "The items of a value that is a list, however the list is written."
-  def list_items(%{entries: [first | _]} = definition), do: list_items(first, value?(definition))
+  @doc "The items of a value that is a list, however the list is written. A placeholder is never a list."
+  def list_items(%{entries: [first | _]} = definition),
+    do: list_items(first, value?(definition) and not placeholder?(definition))
 
   defp list_items(_entry, false), do: []
   defp list_items(%{items: [_ | _] = items}, true), do: items
