@@ -3,7 +3,7 @@ import * as markdown from './markdown.ts'
 import type { Line, Step } from './markdown.ts'
 import { defined } from './names.ts'
 import type { Names } from './names.ts'
-import { anyCase, content, keyword, LlmtmlError, SENTENCE_END, trim, withoutFullStop } from './nodes.ts'
+import { anyCase, content, hasPathAtEnd, keyword, LlmtmlError, SENTENCE_END, trim, withoutFullStop } from './nodes.ts'
 import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
   assignment, checkName, contentLines, contentOf, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition,
@@ -367,10 +367,10 @@ function checkStatement(node: Node): void {
 }
 
 /** The step of a process with the words of its tag after its name, and its description after that. After a path that ends
- * in dots the description is a note, because one more dot would make another path. */
+ * in dots or a slash the description is a note, because one more dot would make another path. */
 function withWords(step: Step, opening: string, words: string, notes: Line[]): Step {
   const description = step.text.slice(opening.length)
-  if (description && words.endsWith('.')) {
+  if (description && hasPathAtEnd(words)) {
     const note = { text: `Note: ${description.slice(2)}`, items: [] }
     return { ...step, text: opening + words, notes: [...notes, note, ...step.notes] }
   }

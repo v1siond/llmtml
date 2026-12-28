@@ -4,7 +4,7 @@
 // sentence that fits in the line.
 import { firstLetter, lower, upper } from './markdown.ts'
 import type { Line } from './markdown.ts'
-import { anyCase, LlmtmlError, outputPath, SENTENCE_END, small, trim, withoutFullStop } from './nodes.ts'
+import { anyCase, hasPathAtEnd, LlmtmlError, outputPath, SENTENCE_END, small, trim, withoutFullStop } from './nodes.ts'
 import type { Definition, Entry, Meaning, NameTable, Node } from './nodes.ts'
 import { hasStatements, isPlaceholder, isValue, linesOfText, listItems, maskQuoted, title } from './reader.ts'
 import { isSame, place } from './scope.ts'
@@ -266,9 +266,9 @@ function checkUsable(one: Definition, node: Node, scope: Scope): void {
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))
 
-/** A path that ends in dots needs no full stop after it, because one more dot would make another path. */
+/** A path that ends in dots or a slash needs no full stop after it, because one more dot would make another path. */
 const extraStop = (words: string, rest: string): number =>
-  words.endsWith('.') && /^\.(?![\p{L}\p{N}_.])/u.test(rest) ? 1 : 0
+  hasPathAtEnd(words) && /^\.(?![\p{L}\p{N}_.])/u.test(rest) ? 1 : 0
 
 function statement(words: string, no: string, scope: Scope): string {
   if (TRUTH.test(words)) return inBrackets(words.replace(TRUTH, ''), scope)

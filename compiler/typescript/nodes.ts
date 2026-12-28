@@ -58,6 +58,9 @@ export const SENTENCE_END = `(?:${FULL_STOP}|[!?])`
 const LAST_STOP = new RegExp(`${FULL_STOP}$`, 'u')
 export const withoutFullStop = (words: string): string => words.replace(LAST_STOP, '')
 
+/** True when the text ends in a path that ends in a slash or in dots. A full stop after it would make another path. */
+export const hasPathAtEnd = (words: string): boolean => /[./\\]$/.test(words)
+
 /** A pattern that finds the words in small letters and in capitals. */
 export const anyCase = (words: string): string => [...words].map(bothCases).join('')
 

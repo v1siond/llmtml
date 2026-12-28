@@ -22,8 +22,8 @@ export const listWithNotes = (lines: [Line, Line[]][]): string =>
 
 export const steps = (found: Step[]): string => numbered(found, '').join('\n')
 
-/** The text with a period, unless it already ends. */
-export const ended = (words: string): string => (/[.!?:]$/.test(words) ? words : `${words}.`)
+/** The text with a period, unless it already ends or ends in a slash, which belongs to a path. */
+export const ended = (words: string): string => (/[.!?:/\\]$/.test(words) ? words : `${words}.`)
 
 /** The text with its first letter changed. */
 export function firstLetter(words: string, change: (letter: string) => string): string {
