@@ -35,8 +35,11 @@ module Llmtml
       end
     end
 
+    # A value of one line can be a command or a path, so only a name in brackets counts in it.
     def definition_text(one, scope)
-      Markdown.text(text_lines(Reader.lines_of_text(one.lines), scope, value: one.value?))
+      first, *others = Reader.lines_of_text(one.lines)
+      is_text = one.value? && one.list_items.empty?
+      Markdown.text(text_lines([first], scope, value: is_text) + text_lines(others, scope))
     end
 
     # Each line with its names replaced, followed by its notes.
@@ -290,31 +293,30 @@ module Llmtml
       text = Llmtml.trim(in_brackets || value)
       meaning = scope.find(text)
       meaning = nil if !in_brackets && scope.own?(meaning)
-      items = value_items(meaning, value)
-      return list_value(name, items, node, scope) if items
+      notes = []
+      items = value_items(meaning, value, node, scope, notes)
+      return list_step(name, items, notes) if items
 
       if meaning.is_a?(Source) || (meaning.is_a?(Definition) && !meaning.value?)
         return Step.new("do this and keep the result as #{name}:", [], carry_out(meaning, node, scope))
       end
 
-      notes = []
       opening = in_brackets && !meaning ? "set #{name} to the result of this: " : "set #{name} to "
       text = "<#{text}>" if in_brackets && meaning
       Step.new(opening + @wording.phrase(text, node, scope, notes), notes, [])
     end
 
-    # The items of a list that is written here or copied from a definition, or nothing for any other value.
-    def value_items(meaning, value)
-      copied = meaning.is_a?(Definition) ? meaning.list_items : []
-      return copied if copied.any?
+    # The items of a list that is written here or copied from a definition, or nothing for any other value. A copied list
+    # is read with the names of its own file.
+    def value_items(meaning, value, node, scope, notes)
+      return @wording.value(meaning, node, scope, notes) if meaning.is_a?(Definition) && meaning.list_items.any?
 
-      value[/\A\[(.*)\]\z/, 1]&.split(",")&.map { |item| Llmtml.trim(item) }&.reject(&:empty?)
+      written = value[/\A\[(.*)\]\z/, 1]&.split(",")&.map { |item| Llmtml.trim(item) }&.reject(&:empty?)
+      written&.map { |item| @wording.phrase(item, node, scope, notes, ends: false) }
     end
 
-    def list_value(name, items, node, scope)
-      notes = []
-      words = items.map { |item| @wording.phrase(item, node, scope, notes) }
-      text = words.empty? ? "make an empty list named #{name}" : "make a list named #{name} with: #{words.join(", ")}"
+    def list_step(name, items, notes)
+      text = items.empty? ? "make an empty list named #{name}" : "make a list named #{name} with: #{items.join(", ")}"
       Step.new(text, notes, [])
     end
 

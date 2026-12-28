@@ -57,10 +57,11 @@ module Llmtml
     def meaning(meaning, node, scope, notes, ends:)
       return "the process #{meaning.title} (#{Llmtml.output_path(meaning.path)})" if meaning.is_a?(Source)
 
+      return value(meaning, node, scope, notes).join(", ") if meaning.value?
+
       check_usable(meaning, node, scope)
       inner = scope.enter(meaning, @own[meaning.node.path])
       first, *others = Reader.lines_of_text(meaning.lines)
-      return value(meaning, first, inner, scope, notes) if meaning.value?
       return phrase(first.text, first.node, inner, notes) if ends && others.empty? && first.items.empty?
 
       sentence, rest = first_sentence(first.text)
@@ -70,6 +71,19 @@ module Llmtml
       lines = [Entry.new(first.node, rest, first.items, []), *others]
       note_rest(meaning, lines, inner, notes) unless noted?(notes, meaning)
       words
+    end
+
+    # What a value holds: its items, or its text as the only one. Everything else written with it goes to the notes.
+    def value(one, node, scope, notes)
+      check_usable(one, node, scope)
+      inner = scope.enter(one, @own[one.node.path])
+      first, *others = Reader.lines_of_text(one.lines)
+      items = one.list_items
+      parts = items.map { |item| phrase(item, first.node, inner, notes, ends: false) }
+      parts = [phrase(first.text, first.node, inner, notes, value: true)] if items.empty?
+      note_rest(one, [beside(first, items), *others], inner, notes) unless noted?(notes, one)
+      note_kind(one.kind, parts.join(", "), scope, notes)
+      parts
     end
 
     # The items of the list under a line, with their names replaced.
@@ -131,11 +145,10 @@ module Llmtml
                             "names and a condition")
     end
 
-    def value(definition, first, inner, scope, notes)
-      items = definition.list_items
-      words = phrase(items.empty? ? first.text : items.join(", "), first.node, inner, notes, value: true)
-      note_kind(definition.kind, words, scope, notes)
-      words
+    # What the first line has besides the value: the text over a list, or the list under a placeholder.
+    def beside(first, items)
+      over = items.any? && first.items.any? ? first.text.sub(/:+\z/, "") : ""
+      Entry.new(first.node, over, items.any? ? [] : first.items, [])
     end
 
     def note_rest(definition, lines, inner, notes)

@@ -10,10 +10,10 @@ module Llmtml
 
     def placeholder? = lines.first.text.match?(/\A\{[^{}]*\}\z/)
 
-    # The items of a value that is a list, however the list is written.
+    # The items of a value that is a list, however the list is written. A placeholder is never a list.
     def list_items
       first = lines.first
-      return [] unless value?
+      return [] if !value? || placeholder?
       return first.items if first.items.any?
 
       items = first.text.sub(/\A\[+/, "").sub(/\]+\z/, "").split(",", -1).map { |item| Llmtml.trim(item) }
