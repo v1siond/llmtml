@@ -2,7 +2,7 @@
 //
 // A line ends with a line feed, a carriage return or both. A tab goes to the next fourth column, so inside a line
 // the only white space is the space.
-import { anyCase, content, key, keyword, LlmtmlError, trim, walk } from './nodes.ts'
+import { anyCase, content, FULL_STOP, key, keyword, LlmtmlError, trim, walk } from './nodes.ts'
 import type { Definition, Entry, Node, Source } from './nodes.ts'
 
 // In every pattern with a wildcard the flag s makes it match the line separators of Unicode, as in the other languages.
@@ -225,7 +225,7 @@ export function splitCondition(text: string): [string, string] {
 }
 
 /** The text without the mark that ends a sentence. The dots of a path stay. */
-export const withoutStop = (text: string): string => text.replace(/(?<=[\p{L}\p{N}_)"'`>])[.!]+$/u, '')
+export const withoutStop = (text: string): string => text.replace(new RegExp(`(?:${FULL_STOP}|!)+$`, 'u'), '')
 
 /** The text with everything in quotes or backticks covered, at the same positions. */
 export const maskQuoted = (text: string): string =>

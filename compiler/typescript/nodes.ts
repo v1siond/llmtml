@@ -50,6 +50,13 @@ export const key = (name: string): string => small(trim(name).replace(/[ _]+/g, 
  * same as no other letter. */
 export const small = (text: string): string => [...text].map(smallLetter).join('')
 
+/** A dot after a space, a slash or another dot belongs to a path, as in `../..` and `git add .`. */
+export const FULL_STOP = String.raw`(?<=[^ /\\.])\.+`
+export const SENTENCE_END = `(?:${FULL_STOP}|[!?])`
+
+const LAST_STOP = new RegExp(`${FULL_STOP}$`, 'u')
+export const withoutFullStop = (words: string): string => words.replace(LAST_STOP, '')
+
 /** A pattern that finds the words in small letters and in capitals. */
 export const anyCase = (words: string): string => [...words].map(bothCases).join('')
 

@@ -3,7 +3,7 @@ import * as markdown from './markdown.ts'
 import type { Line, Step } from './markdown.ts'
 import { defined } from './names.ts'
 import type { Names } from './names.ts'
-import { anyCase, content, keyword, LlmtmlError, trim } from './nodes.ts'
+import { anyCase, content, keyword, LlmtmlError, SENTENCE_END, trim, withoutFullStop } from './nodes.ts'
 import type { Definition, Entry, Meaning, Node, Source } from './nodes.ts'
 import {
   assignment, checkName, contentLines, contentOf, hasStatements, isProcess, isValue, linesOfText, listItems, onlyDefines, splitCondition,
@@ -213,15 +213,15 @@ export class Translator {
       meanings.add(meaning)
       clauses.push(clause(spaced, this.#carryOut(meaning, node, scope)))
     })
-    text = text.replace(/[ .,:;]+$/, '')
+    text = withoutStop(text.replace(/[ ,:;]+$/, ''))
     if (clauses.length === 1) {
       const [{ text: words, notes: more, steps }] = clauses
       return { text: `${text}, where ${words}`, notes: [...notes, ...more], steps, explains: true }
     }
-    if (clauses.some((one) => one.steps.length || /[.!?] /.test(one.text))) {
+    if (clauses.some((one) => one.steps.length || new RegExp(`${SENTENCE_END} `, 'u').test(one.text))) {
       return { text: `${text}, where:`, notes, steps: clauses, explains: true }
     }
-    const words = clauses.map((one) => one.text.replace(/\.+$/, ''))
+    const words = clauses.map((one) => withoutFullStop(one.text))
     const last = words.pop()
     notes.push(...clauses.flatMap((one) => one.notes))
     return { text: `${text}, where ${words.join(', ')}, and ${last}`, notes, steps: [], explains: true }
@@ -258,7 +258,7 @@ export class Translator {
     if (!steps.length) return
     const [first] = steps
     const isSentence = steps.length === 1 && !first.steps.length && !/\. |:$/.test(first.text)
-    const words = isSentence ? first.text.replace(/\.+$/, '') : action.name.replaceAll('_', ' ')
+    const words = isSentence ? withoutFullStop(first.text) : action.name.replaceAll('_', ' ')
     this.#wording.noteKind(action, words, scope, first.notes)
   }
 
@@ -366,7 +366,7 @@ function checkStatement(node: Node): void {
   throw new LlmtmlError(node, `'${proposed[0]}' is only proposed in the language, so it has no translation yet`)
 }
 
-const isBare = (words: string): boolean => /^[ .,:;!?]*$/.test(words)
+const isBare = (words: string): boolean => /^\.*[ ,:;!?]*$/.test(words)
 
 /** What a name means goes in the same line when it is one instruction, and under the line when it has more. */
 function clause(name: string, steps: Step[]): Step {

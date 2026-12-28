@@ -4,7 +4,7 @@
 // sentence that fits in the line.
 import { firstLetter, lower, upper } from './markdown.ts'
 import type { Line } from './markdown.ts'
-import { anyCase, LlmtmlError, outputPath, small, trim } from './nodes.ts'
+import { anyCase, LlmtmlError, outputPath, SENTENCE_END, small, trim, withoutFullStop } from './nodes.ts'
 import type { Definition, Entry, Meaning, NameTable, Node } from './nodes.ts'
 import { hasStatements, isPlaceholder, isValue, linesOfText, listItems, maskQuoted, title } from './reader.ts'
 import { isSame, place } from './scope.ts'
@@ -66,7 +66,7 @@ export class Wording {
     const isLast = ends && /^[ .!?]*$/.test(match.after)
     const words = this.meaning(meaning, node, scope, notes, isLast)
     const isAValue = meaning.is === 'definition' && isValue(meaning)
-    const cut = !isAValue && (match.after || !isLast) ? withoutPeriod(words) : words
+    const cut = !isAValue && (match.after || !isLast) ? withoutFullStop(words) : words
     return afterDeterminer(match.determiner, cut, isAValue)
   }
 
@@ -80,7 +80,7 @@ export class Wording {
     const [first, ...others] = linesOfText(meaning.entries)
     if (ends && !others.length && !first.items.length) {
       const whole = this.phrase(first.text, first.node, inner, notes)
-      this.noteKind(meaning, withoutPeriod(whole), scope, notes)
+      this.noteKind(meaning, withoutFullStop(whole), scope, notes)
       return whole
     }
     const [sentence, rest] = firstSentence(first.text)
@@ -88,13 +88,13 @@ export class Wording {
     const opening = first.items.length ? sentence.replace(/:+$/, '') : sentence
     const words = this.phrase(opening, first.node, inner, notes, { ends: false })
     if (!isNoted(notes, meaning)) this.#noteRest(meaning, [{ ...first, text: rest }, ...others], inner, notes)
-    this.noteKind(meaning, withoutPeriod(words), scope, notes)
+    this.noteKind(meaning, withoutFullStop(words), scope, notes)
     return words
   }
 
   /** What a value holds when it is a concept. */
   concept(one: Definition, node: Node, scope: Scope, notes: Line[]): string {
-    const words = firstLetter(withoutPeriod(this.meaning(one, node, scope, notes, false)), lower)
+    const words = firstLetter(withoutFullStop(this.meaning(one, node, scope, notes, false)), lower)
     return TRUTH.test(words) ? `${words}, and to false when it isn't` : words
   }
 
@@ -172,7 +172,7 @@ export class Wording {
     if (meaning?.is === 'variable' && !truth && !leans) return `${meaning.name} is ${no}true`
     if (meaning?.is !== 'definition' || scope.isOwn(meaning) || isValue(meaning)) return undefined
     if ((truth || leans) && !TRUTH.test(meaning.entries[0].text)) return undefined
-    const words = withoutPeriod(this.meaning(meaning, node, scope, notes, false))
+    const words = withoutFullStop(this.meaning(meaning, node, scope, notes, false))
     if (!no || !TRUTH.test(words)) return statement(words, no, scope)
     // What comes after "it is not true that" belongs to it, so another side of the condition stays outside.
     const denied = `it is not true that ${statement(words, '', scope)}`
@@ -266,8 +266,6 @@ function checkUsable(one: Definition, node: Node, scope: Scope): void {
 
 const isNoted = (notes: Line[], meaning: Definition): boolean => notes.some((note) => note.place === place(meaning))
 
-const withoutPeriod = (words: string): string => words.replace(/\.+$/, '')
-
 function statement(words: string, no: string, scope: Scope): string {
   if (TRUTH.test(words)) return inBrackets(words.replace(TRUTH, ''), scope)
   return ARTICLE.test(words) ? `this is ${no}${inBrackets(firstLetter(words, lower), scope)}` : no + inBrackets(words, scope)
@@ -291,7 +289,7 @@ function afterDeterminer(determiner: string | undefined, words: string, value: b
 function sentenceCase(words: string, written: string): string {
   const before = trim(written)
   if (!before) return words
-  if (/[.!?]$/.test(before)) return firstLetter(words, upper)
+  if (new RegExp(`${SENTENCE_END}$`, 'u').test(before)) return firstLetter(words, upper)
   return ARTICLE.test(words) ? firstLetter(words, lower) : words
 }
 
@@ -304,9 +302,9 @@ function repeatedNoun(words: string, match: Match): number {
 
 /** A sentence ends before a capital letter, and a title such as "Mr." ends none. */
 function firstSentence(text: string): [string, string] {
-  for (const end of text.matchAll(/[.!?]( +)/g)) {
+  for (const end of text.matchAll(new RegExp(`${SENTENCE_END}( +)`, 'gu'))) {
     const following = text.slice(end.index + end[0].length)
-    const sentence = text.slice(0, end.index + 1)
+    const sentence = text.slice(0, end.index + end[0].length - end[1].length)
     const [first = ''] = following
     const isTitle = /(?<!\p{L})(?:Mr|Mrs|Ms|Dr|St)\.$/u.test(sentence)
     if (first.toLowerCase() !== first && !isTitle) return [sentence, following]
