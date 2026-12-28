@@ -29,8 +29,8 @@ module Llmtml
 
     def steps(found) = numbered(found, "").join("\n")
 
-    # The text with a period, unless it already ends.
-    def ended(words) = words.match?(/[.!?:]\z/) ? words : "#{words}."
+    # The text with a period, unless it already ends or ends in a slash, which belongs to a path.
+    def ended(words) = words.match?(%r{[.!?:/\\]\z}) ? words : "#{words}."
 
     # The text with its first letter changed.
     def first_letter(words, change) = words[0].to_s.public_send(change) + words[1..].to_s

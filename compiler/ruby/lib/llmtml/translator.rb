@@ -232,10 +232,10 @@ module Llmtml
     end
 
     # The step of a process with the words of its tag after its name, and its description after that. After a path that
-    # ends in dots the description is a note, because one more dot would make another path.
+    # ends in dots or a slash the description is a note, because one more dot would make another path.
     def process_with_words(step, opening, words, notes)
       description = step.text.delete_prefix(opening)
-      if description != "" && words.end_with?(".")
+      if description != "" && Llmtml.path_at_end?(words)
         note = Line.new("Note: #{description[2..]}", [])
         return Step.new(opening + words, [*notes, note, *step.notes], step.steps)
       end

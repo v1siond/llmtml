@@ -58,6 +58,9 @@ module Llmtml
 
   def self.without_full_stop(words) = words.sub(/#{FULL_STOP}\z/, "")
 
+  # True when the text ends in a path that ends in a slash or in dots. A full stop after it would make another path.
+  def self.path_at_end?(words) = words.end_with?(".", "/", "\\")
+
   # A pattern that finds the words in small letters and in capitals.
   def self.any_case(words)
     words.chars.map { |letter| [small_letter(letter), capital(letter)].uniq }

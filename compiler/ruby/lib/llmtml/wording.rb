@@ -171,8 +171,8 @@ module Llmtml
 
     def value?(meaning) = meaning.is_a?(Definition) && meaning.value?
 
-    # A path that ends in dots needs no full stop after it, because one more dot would make another path.
-    def extra_stop(words, rest) = words.end_with?(".") && rest.match?(/\A\.(?![#{WORD}.])/) ? 1 : 0
+    # A path that ends in dots or a slash needs no full stop after it, because one more dot would make another path.
+    def extra_stop(words, rest) = Llmtml.path_at_end?(words) && rest.match?(/\A\.(?![#{WORD}.])/) ? 1 : 0
 
     # The meaning with the letter and the brackets it needs in its place. A value keeps its first letter.
     def fitted_in(words, match, scope)
